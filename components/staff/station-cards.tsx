@@ -17,6 +17,7 @@ export function StationCards({ shifts, activeName }: { shifts: Shift[]; activeNa
         <span className="roster-names">{shift.names.map(person =>
           <span className="roster-name" key={person} data-match={person === activeName}>{person}</span>
         )}</span>
+        {shift.note && <small style={{ display: "block", marginTop: 8, fontSize: 12, lineHeight: 1.4 }}>{shift.note}</small>}
       </dd>
     </div>;
   })}</dl>;

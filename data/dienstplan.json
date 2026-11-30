@@ -238,5 +238,35 @@
     "names": [
       "Ana"
     ]
+  },
+  {
+    "date": "2026-12-02",
+    "role": "Bar",
+    "names": [
+      "Hamad",
+      "Adri"
+    ],
+    "note": "Adri übernimmt auch den Toilettendienst."
+  },
+  {
+    "date": "2026-12-02",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-02",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-02",
+    "role": "Door",
+    "names": [
+      "Saven"
+    ]
   }
 ]

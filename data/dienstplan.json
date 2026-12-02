@@ -268,5 +268,91 @@
     "names": [
       "Saven"
     ]
+  },
+  {
+    "date": "2026-12-03",
+    "role": "Bar",
+    "names": [
+      "Adri"
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "role": "Service",
+    "names": [
+      "Laura"
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "role": "Door",
+    "names": [
+      "Ana"
+    ]
+  },
+  {
+    "date": "2026-12-04",
+    "role": "Bar",
+    "names": [
+      "Hamad",
+      "Adri"
+    ]
+  },
+  {
+    "date": "2026-12-04",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-04",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-04",
+    "role": "Door",
+    "names": [
+      "Ana"
+    ]
+  },
+  {
+    "date": "2026-12-05",
+    "role": "Bar",
+    "names": [
+      "Hamad",
+      "Adri"
+    ]
+  },
+  {
+    "date": "2026-12-05",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-05",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-05",
+    "role": "Door",
+    "names": [
+      "Ana"
+    ]
   }
 ]

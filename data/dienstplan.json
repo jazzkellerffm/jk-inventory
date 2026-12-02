@@ -245,8 +245,7 @@
     "names": [
       "Hamad",
       "Adri"
-    ],
-    "note": "Adri übernimmt auch den Toilettendienst."
+    ]
   },
   {
     "date": "2026-12-02",
@@ -271,15 +270,9 @@
   },
   {
     "date": "2026-12-03",
-    "role": "Bar",
+    "role": "Bar inkl. Backstage",
     "names": [
-      "Adri"
-    ]
-  },
-  {
-    "date": "2026-12-03",
-    "role": "Backstage",
-    "names": [
+      "Adri",
       "Joab"
     ]
   },

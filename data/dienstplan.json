@@ -347,5 +347,34 @@
     "names": [
       "Ana"
     ]
+  },
+  {
+    "date": "2026-12-10",
+    "role": "Bar",
+    "names": [
+      "Adri",
+      "Hamad"
+    ]
+  },
+  {
+    "date": "2026-12-10",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-10",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-10",
+    "role": "Door",
+    "names": [
+      "Ana"
+    ]
   }
 ]

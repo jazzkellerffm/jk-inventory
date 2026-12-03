@@ -420,3 +420,7 @@ GitHub `main` bleibt die verbindliche technische Quelle; die vorstehenden datier
 ### Erweiterung Top-Abende · 03.12.2026
 
 Top 3/5/10 über den bestehenden `service-switch` (wie Bestseller), Standard Top 5. Der Endpunkt liefert maximal zehn Abende pro Monat; Umschalten erfolgt lokal ohne zusätzliche Abfrage. Skala bleibt konstant, Detailauswahl bleibt erhalten, sofern sichtbar, sonst erster Abend. Berechnung, Soft-Rosé-Hintergrund und Eventnamen unverändert. Live-Abnahme offen.
+
+### Inline-Details und vereinfachte Ranglistenauswahl · 03.12.2026
+
+Ersetzt die vorherige Top-3/5/10-Auswahl und den Detailblock unter der gesamten Rangliste. Nur Top 5 (Standard) und Top 10 im gemeinsamen service-switch. Beim Öffnen alle Details geschlossen. Tap auf einen Abend öffnet direkt unter seinem Balken einen hellen Detailblock mit vollständigem Eventnamen, SumUp-Betrag, Included-Drinks-Anzahl und kalkulatorischem Wert. Nur ein Detailblock gleichzeitig; erneuter Tap schließt ihn. CSS-Grid-Transition 200 ms, Reduced Motion berücksichtigt. Kein automatisches Scrollen. Beim Schließen der Monatsrangliste Rückkehr zu Top 5. Datenabruf, Skalierung und Bewertung unverändert. Geräteabnahme steht aus.

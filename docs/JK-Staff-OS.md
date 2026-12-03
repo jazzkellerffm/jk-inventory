@@ -416,3 +416,7 @@ GitHub `main` bleibt die verbindliche technische Quelle; die vorstehenden datier
 - Screenshot vom 03.12. bestätigt Rangliste, Namen und Tap-Details für November; neuer Hintergrund im Code gespeichert, Geräteabnahme noch offen.
 - Weitere Änderungen seit 23.11.: Food-Historie jetzt 14 Kalendertage inkl. aktuellem Betriebsabend, nicht 16 Verkaufstage; Cocktail Counter zeigt letzten abgeschlossenen Verkaufsabend. Bei vorübergehend unvollständigen Artikeldaten zuletzt bestätigten Stand mit Synchronisierungshinweis behalten. Bestellhinweise SumUp-Drinks Rosé, Included Drinks Creme, Food Apricot. Admin-Vorwochenvergleich lazy und separat aufklappbar, Monatsauswahl direkt; Credit-Abgleich und bestätigte Snack-Teilerstattung September korrigiert, vollständige Monatsabnahme offen.
 - Geplante Architektur: neues eigenständiges jk-inventory-v2; bestehendes jk-inventory später in jk-staff-os umbenennen, erst nach Ablösung alte Inventory entfernen. Noch keine Migration in diesem Schritt.
+
+### Erweiterung Top-Abende · 03.12.2026
+
+Top 3/5/10 über den bestehenden `service-switch` (wie Bestseller), Standard Top 5. Der Endpunkt liefert maximal zehn Abende pro Monat; Umschalten erfolgt lokal ohne zusätzliche Abfrage. Skala bleibt konstant, Detailauswahl bleibt erhalten, sofern sichtbar, sonst erster Abend. Berechnung, Soft-Rosé-Hintergrund und Eventnamen unverändert. Live-Abnahme offen.

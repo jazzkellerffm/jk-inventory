@@ -21,7 +21,7 @@
 .selectedDate { flex-basis:100%; font-weight:700; }
 .legend { margin:7px 0 2px; padding:12px; background:#fff; border-radius:12px; }
 .legend div { display:grid; gap:4px; }
-.legend div:first-of-type small:before,.legend div:last-child small:before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; background:#a46760; }
+.legend div:first-of-type small:before,.legend div:last-child small:before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; background:#d6a39a; }
 .legend div:last-child small:before { background:#b57c73; }
 .body > small { display:block; font-size:12px; line-height:1.5; }
 

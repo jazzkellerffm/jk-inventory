@@ -4,7 +4,7 @@ import {TicketLoader} from "./ticket-loader";
 import {serviceDate} from "@/lib/staff/service-day";
 import styles from "./top-nights.module.css";
 type Night={name?:string|null;date:string;sumup:number;included:number;drinks:number};
-type Feed={month:string;nights:Night[]};
+type Feed={month:string;nights:Night[];bummer?:Night|null};
 const euro=new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"});
 const dateLabel=new Intl.DateTimeFormat("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",timeZone:"UTC"});
 const date=(s:string)=>dateLabel.format(new Date(s+"T12:00:00Z"));
@@ -21,17 +21,31 @@ export function TopNights({example}:{example:boolean}){
  const [limit,setLimit]=useState(5);
  const allRows:Night[]|null=example?[{date:month+"-01",name:"Jazz Jam Session",sumup:110000,included:45000,drinks:30},{date:month+"-02",name:"New York Jazz Bar",sumup:95000,included:30000,drinks:20}]:feed?.month===month?feed.nights:null;
  const rows=allRows?.slice(0,limit)??null;
+ const bummer=example?allRows?.at(-1):feed?.month===month?feed.bummer:null;
  const peak=Math.max(1,...(allRows??[]).map(n=>n.sumup+n.included));
  return <details className={styles.root} onToggle={e=>{setOpen(e.currentTarget.open);if(!e.currentTarget.open){setChosen("");setLimit(5);}}}><summary>Top {limit} Abende des Monats</summary>
  {open&&<div className={styles.body}>
  <div className={styles.heading}><span>Bar Performance</span><select aria-label="Monat auswählen" value={month} onChange={e=>{setMonth(e.target.value);setChosen("");setFailed(false);}}>{months.map(m=><option key={m} value={m}>{new Intl.DateTimeFormat("de-DE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(m+"-01T12:00:00Z"))}</option>)}</select></div>
- <div className="service-switch" role="group" aria-label="Anzahl Barabende">{[5,10].map(n=><button key={n} type="button" aria-pressed={limit===n} onClick={()=>{setLimit(n);if(!allRows?.slice(0,n).some(row=>row.date===chosen))setChosen("");}}>Top {n}</button>)}</div>
+ <div className="service-switch" role="group" aria-label="Anzahl Barabende">{[5,10].map(n=><button key={n} type="button" aria-pressed={limit===n} onClick={()=>{setLimit(n);if(chosen!=="bummer"&&!allRows?.slice(0,n).some(row=>row.date===chosen))setChosen("");}}>Top {n}</button>)}</div>
  {failed&&<p role="status">Daten derzeit nicht verfügbar. {rows?"Letzter geladener Stand.":""} <button type="button" onClick={()=>setRetry(x=>x+1)}>Erneut laden</button></p>}
  {!rows&&!failed?<TicketLoader label="Barabende werden geladen"/>:rows?.length?<div className={styles.chart}>{rows.map((n,i)=><div className={styles.night} key={n.date}><button type="button" aria-expanded={chosen===n.date} aria-controls={"top-night-"+n.date} aria-label={date(n.date)+", "+(n.name??"Veranstaltung nicht zugeordnet")+", "+euro.format((n.sumup+n.included)/100)} onClick={()=>setChosen(old=>old===n.date?"":n.date)}><div className={styles.rowLabel}><small>{i+1}.</small><b>{date(n.date)}</b><strong>{euro.format((n.sumup+n.included)/100)}</strong></div><span className={styles.eventName} title={n.name??undefined}>{n.name??"Veranstaltung nicht zugeordnet"}</span><div className={styles.track}><div className={styles.fill} style={{width:(n.sumup+n.included)/peak*100+"%"}}>{n.included>0&&<i style={{width:n.included/(n.sumup+n.included)*100+"%"}}/>}</div></div></button>
  <div id={"top-night-"+n.date} className={styles.expansion} data-open={chosen===n.date} aria-hidden={chosen!==n.date}><div className={styles.expansionInner}><div className={styles.legend}>
  <small className={styles.selectedDate}>{n.name??"Veranstaltung nicht zugeordnet"}</small>
  <div><small>SumUp</small><b>{euro.format(n.sumup/100)}</b></div><div><small>Included Drinks · {n.drinks}</small><b>{euro.format(n.included/100)}</b></div>
  </div></div></div></div>)}</div>:rows?<p>Noch keine abgeschlossenen Barabende.</p>:null}
+ {bummer&&<section className={styles.bummer} aria-label="The Bummer">
+ <h3>The Bummer</h3>
+ <button type="button" className={styles.bummerButton} aria-expanded={chosen==="bummer"} aria-controls="top-night-bummer" onClick={()=>setChosen(old=>old==="bummer"?"":"bummer")}>
+ <div className={styles.rowLabel}><b>{date(bummer.date)}</b><strong>{euro.format((bummer.sumup+bummer.included)/100)}</strong></div>
+ <span className={styles.eventName} title={bummer.name??undefined}>{bummer.name}</span>
+ <div className={styles.track}><div className={styles.fill} style={{width:Math.min(100,(bummer.sumup+bummer.included)/peak*100)+"%"}}/></div>
+ </button>
+ <div id="top-night-bummer" className={styles.expansion} data-open={chosen==="bummer"} aria-hidden={chosen!=="bummer"}><div className={styles.expansionInner}><div className={styles.legend}>
+ <small className={styles.selectedDate}>{bummer.name}</small>
+ <div><small>SumUp</small><b>{euro.format(bummer.sumup/100)}</b></div><div><small>Included Drinks · {bummer.drinks}</small><b>{euro.format(bummer.included/100)}</b></div>
+ </div></div></div>
+ <small>Schwächster erfasster Veranstaltungsabend des Monats</small>
+ </section>}
  <small>{example?"Beispieldaten · ":""}Abgeschlossene Abende · Tageswechsel 03:00 Uhr. Included Drinks kalkulatorisch 15 € je bestelltem Drink, kein zusätzlicher Zahlungsumsatz.</small>
  </div>}</details>;
 }

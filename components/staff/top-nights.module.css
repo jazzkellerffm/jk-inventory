@@ -14,15 +14,15 @@
 .eventName { display:block; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--muted); }
 .track { height:6px; width:100%; background:#e4e6df; border-radius:999px; }
 .fill { position:relative; height:100%; border-radius:999px; background:linear-gradient(90deg,#ebcbc4,#d6a39a); overflow:hidden; }
-.fill i { position:absolute; right:0; top:0; height:100%; border-radius:999px; background:linear-gradient(90deg,#bbd1c4,#96b5a3); }
+.fill i { position:absolute; right:0; top:0; height:100%; border-radius:999px; background:#b57c73; }
 .chart button[aria-expanded=true] .rowLabel b { font-weight:700; }
 .chart button[aria-expanded=true] .fill { background:linear-gradient(90deg,#e1b8af,#b87e76); }
-.chart button[aria-expanded=true] .fill i { background:linear-gradient(90deg,#a7c3b3,#779a88); }
+.chart button[aria-expanded=true] .fill i { background:#995f57; }
 .selectedDate { flex-basis:100%; font-weight:700; }
 .legend { margin:7px 0 2px; padding:12px; background:#fff; border-radius:12px; }
 .legend div { display:grid; gap:4px; }
 .legend div:first-of-type small:before,.legend div:last-child small:before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; background:#a46760; }
-.legend div:last-child small:before { background:#779a88; }
+.legend div:last-child small:before { background:#b57c73; }
 .body > small { display:block; font-size:12px; line-height:1.5; }
 
 .root > summary { font-size:clamp(16px,4.2vw,20px); list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -47,3 +47,9 @@
 .bummerButton[aria-expanded=true] .rowLabel b { font-weight:700; }
 .bummer > small { display:block; margin-top:10px; font-size:12px; color:#625c70; }
 .bummer .legend { color:#29463f; background:#faf9fc; }
+
+.bummerHeading { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:28px; gap:8px; border:0; background:transparent; color:inherit; font:inherit; padding:0; text-align:left; cursor:pointer; }
+.bummerHeading svg { flex:none; transition:transform 200ms ease; }
+.bummerHeading[aria-expanded=true] svg { transform:rotate(180deg); }
+.bummerNight + .bummerNight { border-top:1px solid #dcd8e4; margin-top:12px; padding-top:12px; }
+@media (prefers-reduced-motion:reduce) { .bummerHeading svg { transition:none; } }

@@ -81,3 +81,7 @@ speichern (Commit, bei Cursor zusätzlich Push). Nach dem Deployment sehen alle 
 denselben Staff-Link den Plan. Die Ansicht startet bei der aktuellen Woche und erlaubt den Rückblick auf alle
 erfassten Wochen und Monate. Einträge sind geplante Einsätze, keine Anwesenheitsnachweise. Die Demo hat eigene Beispieldaten. Bei leerer Datei
 liest die App einen gegebenenfalls vorhandenen Altplan aus `STAFF_SHIFTS_JSON`.
+
+### Venue Performance
+
+Monthly Top 5 completed bar nights combine SumUp payments and the calculated value of ordered Included Drinks (€15 each; not additional cash revenue). Open the section to load data. See [Staff OS context and design rules](docs/JK-Staff-OS.md#update-03-dezember-2026--venue-performance--top-5-barabende).

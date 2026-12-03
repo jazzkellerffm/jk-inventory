@@ -13,11 +13,11 @@
 .rowLabel strong { margin-left:auto; font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .eventName { display:block; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--muted); }
 .track { height:6px; width:100%; background:#e4e6df; border-radius:999px; }
-.fill { position:relative; height:100%; border-radius:999px; background:#d2a098; overflow:hidden; }
-.fill i { position:absolute; right:0; top:0; height:100%; border-radius:999px; background:#a8c5b5; }
+.fill { position:relative; height:100%; border-radius:999px; background:linear-gradient(90deg,#ebcbc4,#d6a39a); overflow:hidden; }
+.fill i { position:absolute; right:0; top:0; height:100%; border-radius:999px; background:linear-gradient(90deg,#bbd1c4,#96b5a3); }
 .chart button[aria-pressed=true] .rowLabel b { font-weight:700; }
-.chart button[aria-pressed=true] .fill { background:#b87e76; }
-.chart button[aria-pressed=true] .fill i { background:#779a88; }
+.chart button[aria-pressed=true] .fill { background:linear-gradient(90deg,#e1b8af,#b87e76); }
+.chart button[aria-pressed=true] .fill i { background:linear-gradient(90deg,#a7c3b3,#779a88); }
 .selectedDate { flex-basis:100%; font-weight:700; }
 .legend { border-top:1px solid var(--line); margin:12px 0; padding-top:12px; }
 .legend div { display:grid; gap:4px; }

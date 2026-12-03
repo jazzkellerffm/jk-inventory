@@ -35,3 +35,15 @@
 .expansion[data-open="true"] { grid-template-rows:1fr; opacity:1; }
 .expansionInner { min-height:0; overflow:hidden; }
 @media (prefers-reduced-motion:reduce) { .expansion { transition:none; } }
+
+/* Cool counterpoint to the SumUp warmzone; same rounded chart geometry. */
+.bummer { margin:16px 0; padding:14px; border-radius:14px; background:#e9e7ef; color:#4f495d; }
+.bummer h3 { margin:0 0 10px; font-size:15px; font-weight:700; color:#625c70; }
+.bummerButton { display:flex; flex-direction:column; gap:7px; width:100%; min-width:0; text-align:left; border:0; padding:0; background:transparent; color:inherit; cursor:pointer; }
+.bummerButton .eventName { color:#625c70; }
+.bummerButton .track { background:#dcd8e4; }
+.bummerButton .fill { background:linear-gradient(90deg,#c7bfd4,#a59bb5); }
+.bummerButton[aria-expanded=true] .fill { background:linear-gradient(90deg,#bcb3cb,#8e819f); }
+.bummerButton[aria-expanded=true] .rowLabel b { font-weight:700; }
+.bummer > small { display:block; margin-top:10px; font-size:12px; color:#625c70; }
+.bummer .legend { color:#29463f; background:#faf9fc; }

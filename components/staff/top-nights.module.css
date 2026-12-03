@@ -1,6 +1,6 @@
 .root { margin-top:16px; border-top:1px solid var(--line); padding-top:16px; }
 .root summary { cursor:pointer; font-weight:700; }
-.body { margin-top:12px; padding:16px; border-radius:18px; background:#eff1eb; color:#29463f; min-width:0; }
+.body { margin-top:12px; padding:16px; border-radius:18px; background:#f8f0ee; color:#29463f; min-width:0; }
 .heading,.total,.legend { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
 .heading select { min-height:44px; max-width:100%; border:1px solid var(--line); border-radius:999px; padding:6px 12px; background:transparent; color:inherit; font:inherit; }
 .total { margin:16px 0 8px; }

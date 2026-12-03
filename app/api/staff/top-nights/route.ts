@@ -63,7 +63,7 @@ async function collect(month:string,merchant:string,token:string,origin:string,k
  })();
  const [revenue,counts,names]=await Promise.all([revenuePromise,includedPromise,eventNames(month).catch(()=>({} as Record<string,string>))]);
  const dates=[...new Set([...Object.keys(revenue),...Object.keys(counts)])];
- const nights=dates.filter(date=>date.startsWith(month)&&date<today&&!(date==="2026-11-16"&&revenue[date]===300&&!counts[date])).map(date=>({date,name:names[date]??null,sumup:revenue[date]??0,drinks:counts[date]??0,included:(counts[date]??0)*1500})).sort((a,b)=>(b.sumup+b.included)-(a.sumup+a.included)||a.date.localeCompare(b.date)).slice(0,5);
+ const nights=dates.filter(date=>date.startsWith(month)&&date<today&&!(date==="2026-11-16"&&revenue[date]===300&&!counts[date])).map(date=>({date,name:names[date]??null,sumup:revenue[date]??0,drinks:counts[date]??0,included:(counts[date]??0)*1500})).sort((a,b)=>(b.sumup+b.included)-(a.sumup+a.included)||a.date.localeCompare(b.date)).slice(0,10);
  return {month,nights};
 }
 export async function GET(request:Request){
@@ -74,6 +74,6 @@ export async function GET(request:Request){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month>current||month<"2026-06")return Response.json({}, {status:400,headers});
  const merchant=process.env.SUMUP_MERCHANT_CODE?.trim(),token=process.env.SUMUP_API_KEY?.trim(),origin=process.env.INCLUDED_DRINKS_SUPABASE_URL,key=process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY;
  if(!merchant||!token||!origin||!key)return Response.json({}, {status:503,headers});
- try{return Response.json(await privateMemo("top-nights:"+month,merchant+token+origin+key,300000,()=>collect(month,merchant,token,origin,key)),{headers});}
+ try{return Response.json(await privateMemo("top-nights-v2:"+month,merchant+token+origin+key,300000,()=>collect(month,merchant,token,origin,key)),{headers});}
  catch{return Response.json({}, {status:503,headers});}
 }

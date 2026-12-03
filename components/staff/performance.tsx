@@ -1,4 +1,5 @@
 "use client";
+import { TopNights } from "./top-nights";
 import { BookingLead } from "./booking-lead";
 import { NightHistory } from "./night-history";
 import { TicketPurchaseMonitor } from "./ticket-activity";
@@ -43,6 +44,7 @@ export function Performance({feed,example,state,refreshing}:{feed:TicketFeed|nul
     <TicketPurchaseMonitor activity={feed.ticketActivity}/>
     <BookingLead enabled={opened} example={example}/>
     <NightHistory feed={feed} enabled={opened} example={example}/>
+    {opened && <TopNights example={example}/>}
     {feed && <details className="mt-4 border-t border-[var(--line)] pt-4">
       <summary>Kommende Events im Vergleich</summary>
       {limits.length > 1 && <div className="service-switch" role="group" aria-label="Anzahl kommender Events">

@@ -30,7 +30,7 @@ async function collect(month:string,merchant:string,token:string,origin:string,k
  const today=serviceDate(Date.now());
  const start=serviceStart(Date.parse(month+"-01T12:00:00Z"));
  const end=Math.min(serviceStart(Date.now()),serviceStart(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1,12)));
- if(end<=start)return {month,nights:[],bummer:null};
+ if(end<=start)return {month,nights:[],bummer:null,bummers:[]};
  const revenuePromise=readBattleRevenue(merchant,token,start,end);
  const includedPromise=(async()=>{
   const counts:Record<string,number>={};
@@ -66,8 +66,8 @@ async function collect(month:string,merchant:string,token:string,origin:string,k
  const ranked=dates.filter(date=>date.startsWith(month)&&date<today&&!(date==="2026-11-16"&&revenue[date]===300&&!counts[date])).map(date=>({date,name:names[date]??null,sumup:revenue[date]??0,drinks:counts[date]??0,included:(counts[date]??0)*1500})).sort((a,b)=>(b.sumup+b.included)-(a.sumup+a.included)||a.date.localeCompare(b.date)).filter(n=>n.sumup+n.included>0);
  // Require an active event and observed bar activity; never infer a zero-revenue night from missing records.
  const eligible=ranked.filter(n=>!!n.name);
- const bummer=eligible.length>=2?eligible.at(-1)??null:null;
- return {month,nights:ranked.slice(0,10),bummer};
+ const bummers=eligible.length>=2?eligible.slice(-3).reverse():[];
+ return {month,nights:ranked.slice(0,10),bummer:bummers[0]??null,bummers};
 }
 export async function GET(request:Request){
  const headers={"Cache-Control":"private, no-store",Vary:"Cookie"};
@@ -77,6 +77,6 @@ export async function GET(request:Request){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month>current||month<"2026-06")return Response.json({}, {status:400,headers});
  const merchant=process.env.SUMUP_MERCHANT_CODE?.trim(),token=process.env.SUMUP_API_KEY?.trim(),origin=process.env.INCLUDED_DRINKS_SUPABASE_URL,key=process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY;
  if(!merchant||!token||!origin||!key)return Response.json({}, {status:503,headers});
- try{return Response.json(await privateMemo("top-nights-v3:"+month,merchant+token+origin+key,300000,()=>collect(month,merchant,token,origin,key)),{headers});}
+ try{return Response.json(await privateMemo("top-nights-v4:"+month,merchant+token+origin+key,300000,()=>collect(month,merchant,token,origin,key)),{headers});}
  catch{return Response.json({}, {status:503,headers});}
 }

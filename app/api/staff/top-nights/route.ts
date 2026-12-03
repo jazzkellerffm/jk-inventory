@@ -2,7 +2,30 @@ import { hasSession } from "@/lib/staff/session";
 import { serviceDate, serviceStart } from "@/lib/staff/service-day";
 import { readBattleRevenue } from "@/lib/staff/sumup";
 import { privateMemo } from "@/lib/staff/admin/private-cache";
+import { partitionPerformanceEvents, type BattleEvent } from "@/lib/staff/battle-math";
 export const maxDuration=120;
+async function eventNames(month:string):Promise<Record<string,string>>{
+ const key=process.env.TICKET_TAILOR_API_KEY?.trim();
+ if(!key)return {};
+ const auth="Basic "+Buffer.from(key+":").toString("base64");
+ const query=new URLSearchParams({limit:"100"}),seen=new Set<string>(),events=new Map<string,BattleEvent>();
+ for(let i=0;i<150;i++){
+  const res=await fetch("https://api.tickettailor.com/v1/events?"+query,{headers:{Authorization:auth},cache:"no-store",signal:AbortSignal.timeout(10000)});
+  if(!res.ok)throw Error("Events unavailable");
+  const body=await res.json();
+  if(!Array.isArray(body.data))throw Error("Invalid events");
+  for(const event of body.data)if(event.start?.date?.startsWith(month)&&typeof event.name==="string")events.set(event.id,event);
+  if(!body.links?.next){
+   const names:Record<string,string[]>={};
+   for(const e of partitionPerformanceEvents([...events.values()]).active)(names[e.start.date]??=[]).push(e.name);
+   return Object.fromEntries(Object.entries(names).map(([date,list])=>[date,list.join(" · ")]));
+  }
+  const cursor=new URL(body.links.next,"https://api.tickettailor.com").searchParams.get("starting_after");
+  if(!cursor||seen.has(cursor))throw Error("Incomplete events");
+  seen.add(cursor);query.set("starting_after",cursor);
+ }
+ throw Error("Event page limit");
+}
 async function collect(month:string,merchant:string,token:string,origin:string,key:string){
  const today=serviceDate(Date.now());
  const start=serviceStart(Date.parse(month+"-01T12:00:00Z"));
@@ -38,9 +61,9 @@ async function collect(month:string,merchant:string,token:string,origin:string,k
   }
   throw Error("Included Drinks page limit");
  })();
- const [revenue,counts]=await Promise.all([revenuePromise,includedPromise]);
+ const [revenue,counts,names]=await Promise.all([revenuePromise,includedPromise,eventNames(month).catch(()=>({} as Record<string,string>))]);
  const dates=[...new Set([...Object.keys(revenue),...Object.keys(counts)])];
- const nights=dates.filter(date=>date.startsWith(month)&&date<today&&!(date==="2026-11-16"&&revenue[date]===300&&!counts[date])).map(date=>({date,sumup:revenue[date]??0,drinks:counts[date]??0,included:(counts[date]??0)*1500})).sort((a,b)=>(b.sumup+b.included)-(a.sumup+a.included)||a.date.localeCompare(b.date)).slice(0,5);
+ const nights=dates.filter(date=>date.startsWith(month)&&date<today&&!(date==="2026-11-16"&&revenue[date]===300&&!counts[date])).map(date=>({date,name:names[date]??null,sumup:revenue[date]??0,drinks:counts[date]??0,included:(counts[date]??0)*1500})).sort((a,b)=>(b.sumup+b.included)-(a.sumup+a.included)||a.date.localeCompare(b.date)).slice(0,5);
  return {month,nights};
 }
 export async function GET(request:Request){

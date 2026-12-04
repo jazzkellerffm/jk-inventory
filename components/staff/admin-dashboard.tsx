@@ -103,7 +103,7 @@ export function AdminHistoryView({ points, loading, error, retry }: { points: Hi
     {loading && <TicketLoader label="Monate werden geladen" />}
     {!loading && !points.length && !error && <p className="admin-note">Noch keine SumUp-Zahlungen erfasst.</p>}
     {(error || points.some(item => item.cents === null)) && <p className="admin-note" role="status">{error || 'Einzelne Monate sind noch nicht vollständig abgeglichen.'} <button type="button" className="admin-retry" onClick={retry} disabled={loading}>Erneut laden</button></p>}
-    {points.length > 0 && <p className="admin-history-note">Zahlungen nach Rückzahlungen, vor Gebühren und Kreditrückzahlung. Laufender Monat nur bis jetzt. Rosé markiert die Auswahl.</p>}
+    {points.length > 0 && <p className="admin-history-note">Zahlungen nach Rückzahlungen, vor Gebühren und Kreditrückzahlung. Laufender Monat · gepunkteter Abschluss. Dunkles Rosé markiert die Auswahl.</p>}
   </>;
 }
 

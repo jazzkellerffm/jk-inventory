@@ -34,6 +34,7 @@ function Calculation({ children }: { children: React.ReactNode }) {
 }
 
 export function AdminMonthView({ data, mode, retry }: { data: AdminSummary; mode: AdminMode; retry: () => void }) {
+  const monthLabel = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(data.month + '-01T12:00:00Z'));
   const nights = data.ticket?.nights ?? [];
   const eventComplete = data.ticket && data.ticket.eventIssues === 0;
   const monthTotal = eventComplete ? nights.reduce((sum, night) => sum + ticketTotal(night)!, 0) : null;
@@ -41,8 +42,8 @@ export function AdminMonthView({ data, mode, retry }: { data: AdminSummary; mode
   return <>
     {mode === 'payments' ? <>
       <section className="admin-total" aria-label="Zahlungen im Monat">
-        <p>Zahlungen im Monat</p><strong>{money(data.combinedPayments)}</strong>
-        <small>Ticket Tailor + SumUp · nach Rückzahlungen</small>
+        <p>Zahlungen im Monat · {monthLabel}</p><strong>{money(data.combinedPayments)}</strong>
+        <small>Ticket Tailor + SumUp · nach Zahlungsdatum · nach Rückzahlungen</small>
       </section>
       <dl className="admin-values">
         <div><dt>Ticket Tailor</dt><dd>{money(data.ticket?.netPayments)}</dd></div>
@@ -60,7 +61,7 @@ export function AdminMonthView({ data, mode, retry }: { data: AdminSummary; mode
       </Calculation>
     </> : <>
       <section className="admin-total" aria-label="Ticket Tailor gesamt im Veranstaltungsmonat">
-        <p>Ticket Tailor gesamt im Monat</p><strong>{money(monthTotal)}</strong>
+        <p>Ticket Tailor gesamt · {monthLabel}</p><strong>{money(monthTotal)}</strong>
         <small>Veranstaltungsdatum · inklusive Buchungsgebühren & Zusatzbestellungen</small>
       </section>
       {!eventComplete && <div role="status"><p>{!data.ticket ? 'Ticket Tailor konnte nicht vollständig geladen werden.' : 'Einige Bestellungen benötigen einen Abgleich. Die vollständige Monatssumme bleibt bis dahin offen.'}</p>{retryButton}</div>}

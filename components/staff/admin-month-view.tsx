@@ -42,8 +42,8 @@ export function AdminMonthView({ data, mode, retry }: { data: AdminSummary; mode
   return <>
     {mode === 'payments' ? <>
       <section className="admin-total" aria-label="Zahlungen im Monat">
-        <p>Zahlungen im Monat · {monthLabel}</p><strong>{money(data.combinedPayments)}</strong>
-        <small>Ticket Tailor + SumUp · nach Zahlungsdatum · nach Rückzahlungen</small>
+        <p>Zahlungen · {monthLabel}</p><strong>{money(data.combinedPayments)}</strong>
+        <small>Ticket Tailor + SumUp · nach Rückzahlungen</small>
       </section>
       <dl className="admin-values">
         <div><dt>Ticket Tailor</dt><dd>{money(data.ticket?.netPayments)}</dd></div>

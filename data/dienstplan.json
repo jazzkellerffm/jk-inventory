@@ -349,6 +349,39 @@
     ]
   },
   {
+    "date": "2026-12-09",
+    "role": "Bar",
+    "names": [
+      "Hamad",
+      "Adri"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "date": "2026-12-09",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "date": "2026-12-09",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "date": "2026-12-09",
+    "role": "Door",
+    "names": [
+      "Saven"
+    ],
+    "status": "confirmed"
+  },
+  {
     "date": "2026-12-10",
     "role": "Bar",
     "names": [

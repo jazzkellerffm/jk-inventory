@@ -35,6 +35,10 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
+## JKOS visual system / Staff world
+
+The current Staff OS palette, station colors, SumUp Rosé surfaces and segmented switcher pills are catalogued in the [JKOS World design inventory](https://github.com/jazzkellerffm/jkos-public/blob/main/docs/jkos-world-design-system.md). The actual source of truth for the running UI remains [`app/staff/staff.css`](app/staff/staff.css) and the component-specific CSS. The shared reference records the current appearance; it does not freeze these components or automatically impose the JKOS Public palette. Document design decisions and their scope before modifying production styles.
+
 ## JK Staff OS
 
 The mobile staff dashboard lives at `/staff`. The existing inventory opens at

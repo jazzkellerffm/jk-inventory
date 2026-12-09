@@ -67,7 +67,7 @@ Stripe wird nicht noch einmal addiert. Auszahlungen, Kreditrückzahlungen, Koste
 | Inklusivdrink | 15 € |
 | Flasche Crémant | 50 € |
 | Flasche Moët | 129 €, noch vorläufig zu bestätigen |
-| Historische Gläser Crémant | Noch kein vereinbarter Rechenwert |
+| Glas Crémant (auch historische Pakete) | 8 € |
 
 Fehlende Werte werden mit Menge benannt. Bekannte Teilbeträge bleiben sichtbar; abhängige Gesamtberechnungen dürfen bei unvollständiger Bewertung nicht als vollständig erscheinen. Der Vergleich mit einem vermeintlichen einheitlichen Club-/Single-Basispreis ist auf Philipps Wunsch vorerst aus der Oberfläche genommen.
 
@@ -92,7 +92,7 @@ Vor Veröffentlichung muss der vollständige Deployment-Build erfolgreich sein; 
 
 ## Später, nicht Teil dieser Änderung
 
-- Vorläufigen Moët-Rechenwert und historische Crémant-Glaswerte bestätigen.
+- Vorläufigen Moët-Rechenwert bestätigen.
 - Weitere gestalterische Anpassungen anhand der tatsächlichen Nutzung.
 - Getränkemix, öffentlicher saisonaler Verlauf, Wochenkennzahlen und Payout-Builder separat besprechen.
 - Für einen echten Gastronomieanteil SumUp-Produkte gezielt klassifizieren; die jetzige Orientierung nicht entsprechend umbenennen.

@@ -840,3 +840,31 @@
 .staff-order-banner[data-source="sumup"] { background:#f4e3e3; }
 .staff-order-banner[data-source="included"] { background:var(--cream); }
 .bestseller-sync-note { display:block; margin:8px 0; font-size:12px; font-weight:400; color:var(--muted); }
+
+
+/* Admin Pricing Radar: read-only opportunities in the champagne/cream zone. */
+.pricing-radar { margin:16px 0; padding:14px 16px; border-radius:18px; background:#f3e9d2; color:#29463f; }
+.pricing-radar h2 { margin:0; font-family:var(--font-poly-bulky-only),sans-serif; font-size:17px; }
+.pricing-radar-toggle { display:flex; align-items:center; gap:10px; text-align:left; width:100%; min-height:44px; }
+.pricing-radar-toggle>span { flex:1; min-width:0; }
+.pricing-radar-toggle>svg { flex:none; }
+.pricing-radar-toggle>svg:last-child { transition:transform 200ms ease; }
+.pricing-radar-toggle[aria-expanded=true]>svg:last-child { transform:rotate(180deg); }
+.pricing-radar-toggle small { display:block; font-family:var(--font-poly),sans-serif; font-size:12px; font-weight:400; margin-top:3px; color:#53625a; }
+.pricing-radar-list { margin:0; padding:0; list-style:none; }
+.pricing-radar-list li { padding:13px 0; border-top:1px solid #dcd3bc; }
+.pricing-radar-date,.pricing-radar-event { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.pricing-radar-date { font-size:12px; color:#53625a; }
+.pricing-radar-date span { font-weight:600; color:#42675a; }
+.pricing-radar-event { margin:5px 0 8px; }
+.pricing-radar-event>div { min-width:0; }
+.pricing-radar-event b { display:block; overflow-wrap:anywhere; font-size:15px; }
+.pricing-radar-event small { display:block; font-size:12px; color:#53625a; }
+.pricing-radar-event strong { font-family:var(--staff-display),sans-serif; font-size:30px; line-height:1; font-variant-numeric:tabular-nums; }
+.pricing-radar-track { height:6px; border-radius:999px; background:#e1d8c1; overflow:hidden; }
+.pricing-radar-track>div { display:flex; justify-content:flex-end; overflow:hidden; height:100%; border-radius:inherit; background:linear-gradient(90deg,#afc3b4,#91ad99); }
+.pricing-radar-track i { height:100%; border-radius:999px 0 0 999px; background:#42675a; }
+.pricing-radar-reason,.pricing-radar-note { color:#53625a; font-size:12px; line-height:1.45; margin:7px 0 0; }
+.pricing-radar-note button { text-decoration:underline; min-height:44px; }
+.pricing-radar-toggle:focus-visible { outline:2px solid currentColor; outline-offset:3px; border-radius:5px; }
+@media(prefers-reduced-motion:reduce){.pricing-radar-toggle>svg:last-child{transition:none;}}

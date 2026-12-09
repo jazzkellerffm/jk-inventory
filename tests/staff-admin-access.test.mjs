@@ -9,6 +9,7 @@ registerHooks({resolve(specifier, context, next) {
     '@/lib/staff/admin/session': `const s=globalThis.adminTest; export const adminConfigured=()=>s.configured; export const hasAdminSession=async()=>{s.checkCount++;if(s.fail)throw Error('offline');return s.admin && !(s.expireAfterRead && s.reads);}; export const unlockAdmin=async()=>{s.unlocks++;return 'invalid'};export const lockAdmin=async()=>{s.locks++}`,
     '@/lib/staff/session': `export const hasSession=async()=>globalThis.adminTest.team`,
     '@/lib/staff/admin/dashboard-data': `export const readAdminEvening=async()=>{globalThis.adminTest.reads++;return {privateAmount:123}}; export const readAdminHistory=readAdminEvening;`,
+    '@/lib/staff/admin/pricing-radar': `export const readPricingRadar=async()=>{globalThis.adminTest.reads++;return {candidates:[]}}`,
     '@/lib/staff/admin/data': `export const readAdminSummary=async()=>{globalThis.adminTest.reads++;return {privateAmount:123}}`,
   };
   if(specifier in modules) return {url:'data:text/javascript,'+encodeURIComponent(modules[specifier]),shortCircuit:true};
@@ -67,4 +68,14 @@ test('history rejects malformed or future months before querying providers',asyn
   assert.equal(res.status,400);
  }
  assert.equal(state.reads,0);
+});
+
+test('Pricing Radar requires admin authorization before and after the provider read',async()=>{
+ const radar=await import('../app/api/staff/admin/pricing-radar/route.ts');
+ state.admin=false;state.reads=0;
+ let res=await radar.GET();assert.equal(res.status,401);assert.equal(state.reads,0);assert.match(res.headers.get('cache-control'),/private, no-store/);
+ state.admin=true;state.expireAfterRead=true;
+ res=await radar.GET();assert.equal(res.status,401);assert.equal(state.reads,1);assert.deepEqual(await res.json(),{});
+ state.expireAfterRead=false;state.reads=0;
+ res=await radar.GET();assert.equal(res.status,200);assert.equal(state.reads,1);
 });

@@ -5,6 +5,7 @@ import { serviceDate } from '@/lib/staff/service-day';
 import { berlinDay } from '@/lib/staff/admin/finance';
 import type { EveningDashboard, AdminHistory, HistoryPoint } from '@/lib/staff/admin/dashboard';
 import { clearHistoryWindow, historyMonth, loadHistoryWindow, type HistoryWindow } from '@/lib/staff/admin/history-window';
+import { PricingRadar } from './pricing-radar';
 import { TicketLoader } from './ticket-loader';
 
 const money = (value: number | null | undefined) => value == null ? '—' : new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value / 100);
@@ -178,6 +179,7 @@ export function AdminDashboard({ onExpired }: { onExpired: () => void }) {
   return <div className="admin-dashboard">
     {evening?.date === date ? <AdminEveningView data={evening} now={clock} loading={eveningBusy} refresh={() => setRefresh(value => value + 1)} /> : !eveningError ? <TicketLoader label="Abendübersicht wird geladen" /> : null}
     {eveningError && <p className="admin-note" role="status">{eveningError} <button type="button" className="admin-retry" onClick={() => setRefresh(value => value + 1)}>Erneut laden</button></p>}
+    <PricingRadar onExpired={onExpired} />
     <AdminHistorySection month={month} onExpired={onExpired} />
   </div>;
 }

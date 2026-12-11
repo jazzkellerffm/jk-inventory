@@ -5,7 +5,7 @@ import { Eye, EyeOff } from "lucide-react";
 
 const euro = new Intl.NumberFormat("de-DE", {style:"currency", currency:"EUR"});
 
-export function MaskedRevenue({label, cents, dots = 4}: {label:string; cents:number; dots?:number}) {
+export function useRevenueVisibility() {
   const [showRevenue, setShowRevenue] = useState(false);
   useEffect(() => {
     if (!showRevenue) return;
@@ -19,6 +19,11 @@ export function MaskedRevenue({label, cents, dots = 4}: {label:string; cents:num
       window.removeEventListener("pagehide", hide);
     };
   }, [showRevenue]);
+  return [showRevenue, setShowRevenue] as const;
+}
+
+export function MaskedRevenue({label, cents, dots = 4}: {label:string; cents:number; dots?:number}) {
+  const [showRevenue, setShowRevenue] = useRevenueVisibility();
   return <button type="button" onClick={() => setShowRevenue(!showRevenue)}
             aria-label={showRevenue ? label + " " + euro.format(cents / 100) + " verbergen" : label + " anzeigen"}
             className="inline-flex min-h-11 items-center gap-3 text-left">

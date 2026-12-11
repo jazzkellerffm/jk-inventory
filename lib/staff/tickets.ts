@@ -13,12 +13,14 @@ export type BookingAlert = { id: string; at: number; label: string; eventId?: st
 type BookingLine = { ticket: string; eventId?: string; event?: string; date?: string };
 export type TicketFeed = { ticketActivity?: TicketActivity; monthlyGuests: { count: number; unknownPackages: number }; bookingDay?: { count: number; recent: { id: string; at: number; lines: BookingLine[] }[] }; bookingAlerts?: BookingAlert[]; monthlyNights?: NightCounts; foodPreorders?: number | null; asOf: number; nights: TicketNight[]; monthlyCategories: Record<ReturnType<typeof ticketCategory>, number>; monthlyTables: { vip: number; worldstar: number } };
 
-async function pages<T extends { id: string }>(resource: "events" | "issued_tickets", filters: Record<string,string>, auth: string) {
+async function pages<T extends { id: string }>(resource: "events" | "issued_tickets", filters: Record<string,string>, auth: string, signal?: AbortSignal) {
   const rows = new Map<string,T>();
   const query = new URLSearchParams({ ...filters, limit: "100" });
   while (true) {
+    signal?.throwIfAborted();
+    const timeout = AbortSignal.timeout(6000);
     const response = await fetch("https://api.tickettailor.com/v1/" + resource + "?" + query, {
-      headers: { Authorization: auth, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(6000),
+      headers: { Authorization: auth, Accept: "application/json" }, cache: "no-store", signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok) throw new Error("Ticket Tailor unavailable");
     const page: {data:T[]; links:{next:string|null}} = await response.json();
@@ -28,6 +30,37 @@ async function pages<T extends { id: string }>(resource: "events" | "issued_tick
     if (!cursor || query.get("starting_after") === cursor) throw new Error("Incomplete ticket page");
     query.set("starting_after",cursor);
   }
+}
+
+// Only needed when the snack comparison is open. Keep this independent of live ticket polling.
+export async function readBookedGuestsByDate(key: string, from: string, through: string) {
+  const { partitionPerformanceEvents } = await import("./battle-math");
+  const auth = "Basic " + Buffer.from(key + ":").toString("base64");
+  const signal = AbortSignal.timeout(12000);
+  const events = await pages<EventRow>("events", {}, auth, signal);
+  const { active } = partitionPerformanceEvents(events.filter(event =>
+    event.start?.date >= from && event.start.date <= through
+  ));
+  const counts = new Map<string, number | null>();
+  for (let i = 0; i < active.length; i += 3) {
+    await Promise.all(active.slice(i, i + 3).map(async event => {
+      const date = event.start.date;
+      const tickets = await pages<Ticket>("issued_tickets", { event_id: event.id, status: "valid" }, auth, signal);
+      if (counts.get(date) === null) return;
+      let guests = counts.get(date) ?? 0;
+      for (const ticket of tickets) {
+        if (ticket.event_id !== event.id || ticket.status !== "valid" || ticket.add_on_id) continue;
+        const size = packageSize(ticket.description ?? "");
+        if (!size) {
+          counts.set(date, null);
+          return;
+        }
+        guests += size;
+      }
+      counts.set(date, guests);
+    }));
+  }
+  return counts;
 }
 
 // Historical orders change much less frequently than the live booking alerts.

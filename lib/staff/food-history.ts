@@ -1,7 +1,16 @@
 import "server-only";
 import { serviceDate } from "./service-day";
+import { snackItems, snackCents, type Sale } from "./food";
+import { compareSnackWeeks, type SnackSale, type SnackWeeks } from "./food-weeks";
+import { readBookedGuestsByDate } from "./tickets";
+import { weekDay } from "./ticket-weeks";
 
-export type FoodHistory = { days:{date:string;weekday:number;portions:number}[]; strongest:{date:string;portions:number}|null; total:number };
+export type FoodHistory = {
+  days: { date: string; weekday: number; portions: number }[];
+  strongest: { date: string; portions: number } | null;
+  total: number;
+  weeks: SnackWeeks;
+};
 const cache=new Map<string,{until:number;value:Promise<FoodHistory>}>();
 
 export async function readFoodHistory(merchant:string,token:string):Promise<FoodHistory>{
@@ -10,6 +19,11 @@ export async function readFoodHistory(merchant:string,token:string):Promise<Food
   if(hit && hit.until>now)return hit.value;
   const promise=(async()=>{
     const dayMap=new Map<string,number>();
+    const sales: SnackSale[] = [];
+    const ticketKey = process.env.TICKET_TAILOR_API_KEY?.trim();
+    const guests = ticketKey
+      ? readBookedGuestsByDate(ticketKey, weekDay(now / 1000, -7), today).catch(() => new Map<string, number | null>())
+      : new Map<string, number | null>();
     // Same rolling 14 service dates as the Barumsatz comparison, including today.
     const firstDay=new Date(today+"T12:00:00Z");
     firstDay.setUTCDate(firstDay.getUTCDate()-13);
@@ -35,7 +49,6 @@ export async function readFoodHistory(merchant:string,token:string):Promise<Food
         if(!row.id||!Number.isFinite(closed))throw Error("Invalid history row");
         const day=serviceDate(closed);
         if(day<earliest){reachedStart=true;continue;}
-        if(!dayMap.has(day))dayMap.set(day,0);
         if(closed>now||seen.has(row.id))continue;
         seen.add(row.id);ids.push({id:row.id,closed});
       }
@@ -43,20 +56,19 @@ export async function readFoodHistory(merchant:string,token:string):Promise<Food
         const results=await Promise.all(ids.slice(i,i+8).map(async entry=>{
           const response=await fetch(base+"/"+encodeURIComponent(entry.id),{headers,cache:"no-store",signal:AbortSignal.timeout(8000)});
           if(!response.ok)throw Error("SumUp sale detail unavailable");
-          return {entry,sale:await response.json() as {id:string;closed_at:string;currency?:{code:string};items?:{type?:string;name?:string;quantity?:number;categories?:{name:string}[]}[]}};
+          return { entry, sale: await response.json() as Sale };
         }));
         for(const {entry,sale} of results){
           if(sale.id!==entry.id||sale.currency?.code!=="EUR"||!Array.isArray(sale.items))throw Error("Incomplete SumUp sale");
           const day=serviceDate(entry.closed);
-          if(!dayMap.has(day))continue;
-          let portions=0;
-          for(const item of sale.items){
-            if(["CUSTOM","FEE","DEPOSIT","GIFT_CARD"].includes(item.type??"")||item.quantity===0)continue;
-            if(!item.categories?.some(c=>c.name?.trim().toLowerCase()==="bar snacks"))continue;
-            if(!Number.isSafeInteger(item.quantity)||!item.quantity||item.quantity<0)throw Error("Invalid snack quantity");
-            portions+=item.quantity;
+          const { snacks, missingCategory } = snackItems(sale);
+          let portions = 0;
+          for (const item of snacks) {
+            if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw Error("Invalid snack quantity");
+            portions += item.quantity;
           }
-          dayMap.set(day,dayMap.get(day)!+portions);
+          sales.push({ date: day, closed: entry.closed, portions, cents: snackCents(snacks, sale.currency.scale), uncategorized: missingCategory });
+          dayMap.set(day, (dayMap.get(day) ?? 0) + portions);
         }
       }
       if(reachedStart)break;
@@ -66,7 +78,11 @@ export async function readFoodHistory(merchant:string,token:string):Promise<Food
     }while(cursor);
     const days=[...dayMap].sort(([a],[b])=>a.localeCompare(b)).map(([d,portions])=>({date:d,weekday:(new Date(d+"T12:00:00Z").getUTCDay()+6)%7,portions}));
     const strongest=days.reduce<{date:string;portions:number}|null>((best,d)=>!best||d.portions>best.portions?{date:d.date,portions:d.portions}:best,null);
-    return {days,strongest:strongest?.portions?strongest:null,total:days.reduce((n,d)=>n+d.portions,0)};
+    return {
+      days, strongest: strongest?.portions ? strongest : null,
+      total: days.reduce((n,d) => n + d.portions, 0),
+      weeks: compareSnackWeeks(sales, await guests, now),
+    };
   })();
   cache.set(key,{until:now+600000,value:promise});
   if(cache.size>8)cache.delete(cache.keys().next().value!);

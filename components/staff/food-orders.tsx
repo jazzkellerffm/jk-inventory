@@ -2,6 +2,10 @@
 
 import { TicketLoader } from "./ticket-loader";
 import { MaskedRevenue } from "./masked-revenue";
+import { SnackWeekComparison } from "./snack-weeks";
+import { compareSnackWeeks } from "@/lib/staff/food-weeks";
+import type { FoodHistory } from "@/lib/staff/food-history";
+import { serviceDate } from "@/lib/staff/service-day";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Popcorn, Utensils } from "lucide-react";
 import type { FoodFeed } from "@/lib/staff/food";
@@ -94,7 +98,7 @@ export function FoodOrders({example, eveningCents, preorders, onOrders, payments
     </div>
       <div className="food-ranking">
         <button type="button" className="food-ranking-toggle" aria-expanded={analyticsOpen} onClick={()=>setAnalyticsOpen(v=>!v)}>
-          <span><b className="food-ranking-heading"><Popcorn size={19} aria-hidden="true"/> Snack-Bestseller</b><small>Beliebteste Snacks des Abends</small></span>
+          <span><b className="food-ranking-heading"><Popcorn size={19} aria-hidden="true"/> Snack-Bestseller</b><small>Heute &amp; im Wochenvergleich</small></span>
           <ChevronDown size={20} aria-hidden="true"/>
         </button>
         {analyticsOpen && <div className="food-ranking-content">
@@ -126,17 +130,40 @@ export function FoodOrders({example, eveningCents, preorders, onOrders, payments
   </section>;
 }
 
-type SnackNight={date:string;weekday:number;portions:number};
-type SnackHistory={days:SnackNight[];strongest:{date:string;portions:number}|null;total:number};
+function demoHistory(): FoodHistory {
+  const days = ["05","06","07","11","12","13","14","18"].map((day, i) => ({
+    date: "2026-11-" + day, weekday: [3,4,5,2,3,4,5,2][i], portions: [3,12,8,4,9,7,15,5][i],
+  }));
+  const sales = days.map((day, i) => ({
+    ...day, closed: Date.parse(day.date + "T20:30:00Z"), uncategorized: false,
+    cents: [2100,8400,7200,3600,7500,6900,14100,demo.totalCents][i],
+  }));
+  const guests = new Map(days.map((day, i) => [day.date, [37,54,60,48,42,58,60,51][i]]));
+  return {
+    days, strongest: days[6], total: days.reduce((sum, day) => sum + day.portions, 0),
+    weeks: compareSnackWeeks(sales, guests, Date.parse("2026-11-18T21:00:00Z")),
+  };
+}
+
 function FoodWeekdayHistory({example}:{example:boolean}){
-  const [history,setHistory]=useState<SnackHistory|null>(null);
+  const [history,setHistory]=useState<FoodHistory|null>(() => example ? demoHistory() : null);
   const [error,setError]=useState(false);
   const [selected,setSelected]=useState("");
   const scroller=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(example)return;
     const controller=new AbortController();
+    let busy = false;
+    let lastDay = serviceDate(Date.now());
     async function load(){
+      if (busy || document.hidden) return;
+      busy = true;
+      const day = serviceDate(Date.now());
+      if (day !== lastDay) {
+        setHistory(null);
+        setSelected("");
+        lastDay = day;
+      }
       try{
         const response=await fetch("/api/staff/food-history",{cache:"no-store",signal:controller.signal});
         if(response.status===401){window.location.replace("/staff");return;}
@@ -144,15 +171,20 @@ function FoodWeekdayHistory({example}:{example:boolean}){
         const data=await response.json();
         if(!controller.signal.aborted){setHistory(data.history);setError(false);}
       }catch{if(!controller.signal.aborted)setError(true);}
+      finally { busy = false; }
     }
     void load();
-    const timer=setInterval(()=>{if(!document.hidden)void load();},600000);
-    return()=>{controller.abort();clearInterval(timer);};
+    const timer=setInterval(load,600000);
+    const checkDay = setInterval(() => { if (lastDay !== serviceDate(Date.now())) void load(); }, 60000);
+    document.addEventListener("visibilitychange", load);
+    return()=>{
+      controller.abort();
+      clearInterval(timer);
+      clearInterval(checkDay);
+      document.removeEventListener("visibilitychange",load);
+    };
   },[example]);
-  const data=example?{
-    days:["04","05","06","07","11","12","13","14"].map((day,i)=>({date:"2026-11-"+day,weekday:[2,3,4,5,2,3,4,5][i],portions:[6,3,12,8,4,9,7,15][i]})),
-    strongest:{date:"2026-11-14",portions:15},total:64
-  }:history;
+  const data=history;
   const nights=data?.days??[];
   const chosen=nights.find(n=>n.date===selected)??nights.at(-1);
   const max=Math.max(1,...nights.map(d=>d.portions));
@@ -160,7 +192,9 @@ function FoodWeekdayHistory({example}:{example:boolean}){
   useEffect(()=>{if(scroller.current)scroller.current.scrollLeft=scroller.current.scrollWidth;},[history,example]);
   return <div className="food-weekday-history">
     <h3>Snackverkäufe im Vergleich</h3>
-    <p>Verkaufte Portionen · letzte 14 Tage · ältere nach links</p>
+    {data && error && <p role="status">Letzter verfügbarer Stand · Aktualisierung fehlgeschlagen</p>}
+    {data?.weeks && <SnackWeekComparison weeks={data.weeks}/>}
+    {data && <p>Verkaufte Portionen · letzte 14 Tage · ältere nach links</p>}
     {data?<>{chosen && <div className="food-history-selected"><span>{formatDate(chosen.date)}</span><strong>{chosen.portions} Portionen</strong></div>}
       <div className="food-weekday-bars" ref={scroller} aria-label="Snackverkäufe nach Abend, horizontal scrollen">
       {nights.map(d=><button type="button" className="food-weekday-column" key={d.date} aria-pressed={chosen?.date===d.date} onClick={()=>setSelected(d.date)} aria-label={formatDate(d.date)+": "+d.portions+" Portionen"}>

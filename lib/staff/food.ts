@@ -1,13 +1,34 @@
 import "server-only";
 import { serviceStart } from "./service-day";
 
-type Sale = {
+export type Sale = {
   id: string; closed_at: string; currency: {code: string; scale: number};
   items: {type?: string; name: string; quantity: number; categories?: {name: string}[]; price: {total_gross_amount_final: number}}[];
 };
 export type FoodOrder = {id: string; at: string; description: string; cents: number};
 type SnackCount = {name: string; quantity: number};
 export type FoodFeed = {recentPortions: number; recentHummus: number; recentIncomplete: boolean; orders: FoodOrder[]; bestsellers: SnackCount[]; totalCents: number; uncategorized: boolean};
+
+export function snackItems(sale: Sale) {
+  const products = sale.items.filter(item => !["CUSTOM", "FEE", "DEPOSIT", "GIFT_CARD"].includes(item.type ?? "") && item.quantity !== 0);
+  const snacks = products.filter(item => item.categories?.some(c => c.name?.trim().toLowerCase() === "bar snacks"));
+  const missingCategory = !sale.items.length || products.some(item => !item.categories?.length || !Number.isFinite(item.quantity) || item.quantity <= 0);
+  return { snacks, missingCategory };
+}
+
+// SumUp returns a final gross amount for the whole line, including its quantity.
+export function snackCents(snacks: Sale["items"], scale: number): number | null {
+  if (!snacks.length) return 0;
+  if (!Number.isInteger(scale) || scale < 0 || scale > 9) return null;
+  let amount = 0;
+  for (const item of snacks) {
+    const gross = item.price?.total_gross_amount_final;
+    if (!Number.isSafeInteger(gross)) return null;
+    amount += gross;
+  }
+  const cents = Math.round(amount * 100 / 10 ** scale);
+  return Number.isSafeInteger(cents) ? cents : null;
+}
 
 export async function readFood(merchant: string, key: string): Promise<FoodFeed> {
   const now = Date.now();
@@ -48,9 +69,7 @@ export async function readFood(merchant: string, key: string): Promise<FoodFeed>
         if (seen.has(sale.id)) continue;
         seen.add(sale.id);
         if (sale.currency.code !== "EUR") continue;
-        const productItems = sale.items.filter(item => !["CUSTOM", "FEE", "DEPOSIT", "GIFT_CARD"].includes(item.type ?? "") && item.quantity !== 0);
-        const snacks = productItems.filter(item => item.categories?.some(c => c.name.trim().toLowerCase() === "bar snacks"));
-        const missingCategory = !sale.items.length || productItems.some(item => !item.categories?.length || !Number.isFinite(item.quantity) || item.quantity <= 0);
+        const { snacks, missingCategory } = snackItems(sale);
         const paidAt = Date.parse(sale.closed_at);
         if (!Number.isFinite(paidAt)) throw new Error("Missing sale timestamp");
         if (paidAt > recentStart && paidAt <= now) {
@@ -71,10 +90,10 @@ export async function readFood(merchant: string, key: string): Promise<FoodFeed>
           if (entry) entry.quantity += snack.quantity;
           else snackCounts.set(key, {name, quantity:snack.quantity});
         }
-        const amount = snacks.reduce((sum,item) => sum + item.price.total_gross_amount_final, 0);
-        if (!Number.isSafeInteger(amount)) throw new Error("Missing line amount");
+        const cents = snackCents(snacks, sale.currency.scale);
+        if (cents === null) throw new Error("Missing line amount");
         orders.push({id:sale.id, at:sale.closed_at, description:snacks.map(item => item.quantity+" × "+item.name).join(" · "),
-          cents:Math.round(amount * 100 / 10 ** sale.currency.scale)});
+          cents});
       }
     }
     cursor = page.pagination_token;

@@ -356,3 +356,76 @@ test('Weekend booking lead combines Friday and Saturday, excluding Sunday and ca
   assert.equal(feed.groups.all.bins[0],9);
   assert.equal(feed.groups.all.nights,3);
 });
+
+test('Snack weeks compare completed Berlin evenings, preserve the full week and exclude unmatched guest counts', async () => {
+  const { compareSnackWeeks } = await import('../lib/staff/food-weeks.ts');
+  const { serviceDate } = await import('../lib/staff/service-day.ts');
+  const sales = [
+    ['2026-12-02T20:00Z', 3600], ['2026-12-03T20:00Z', 0], ['2026-12-04T20:00Z', 2700],
+    ['2026-12-05T00:30Z', 1500], ['2026-12-05T01:00Z', 600], ['2026-12-05T22:00Z', 9000],
+    ['2026-12-09T20:00Z', 6000], ['2026-12-10T20:00Z', 3000], ['2026-12-12T00:15Z', 1500],
+  ].map(([timestamp, cents]) => {
+    const closed = Date.parse(timestamp);
+    return { closed, date: serviceDate(closed), portions: cents ? 1 : 0, cents, uncategorized: false };
+  });
+  const guests = new Map([['2026-12-02', 20], ['2026-12-03', 25], ['2026-12-09', 50], ['2026-12-10', 40]]);
+  const friday = compareSnackWeeks(sales.slice(0, -1), guests, Date.parse('2026-12-11T15:00Z'));
+  assert.equal(friday.current.to, '2026-12-10');
+  assert.equal(friday.previous.from, '2026-11-30');
+  assert.equal(friday.previous.to, '2026-12-03');
+  assert.equal(friday.previous.perGuestCents, 80);
+  assert.equal(friday.current.perGuestCents, 100);
+  assert.equal(friday.full.cents, 17400);
+  const live = compareSnackWeeks(sales, guests, Date.parse('2026-12-12T00:45Z'));
+  assert.equal(live.until, '01:45');
+  assert.equal(live.current.to, '2026-12-11');
+  assert.equal(live.current.cents, 10500);
+  assert.equal(live.current.perGuestCents, null);
+  assert.equal(live.previous.cents, 7800);
+  assert.equal(live.previous.portions, 3);
+  assert.equal(live.full.cents, 17400);
+  const monday = compareSnackWeeks(sales, guests, Date.parse('2026-12-14T02:00Z'));
+  assert.equal(monday.current.evenings, 0);
+  assert.equal(monday.previous, null);
+  assert.equal(monday.full.cents, 10500);
+});
+
+test('Weekly snack revenue uses each paid line once, preserves portions if prices or ticket data are unavailable', async t => {
+  const { readFoodHistory } = await import('../lib/staff/food-history.ts');
+  t.mock.method(Date, 'now', () => Date.parse('2027-01-02T12:00Z'));
+  const snack = line('Hummus', 2, {categories:[{name:'Bar Snacks'}],price:{total_gross_amount_final:30000}});
+  const items = [snack, line('Beer', 3, {categories:[{name:'Drinks'}]}), {...snack,type:'FEE'}];
+  const row = { id: 'one', closed_at: '2027-01-01T00:30Z' };
+  t.mock.method(globalThis, 'fetch', async input => {
+    if (String(input).includes('tickettailor.com')) return new Response(null, {status:503});
+    return Response.json(String(input).endsWith('/search') ? {items:[row,row]} :
+      {...row, currency:{code:'EUR',scale:3}, items});
+  });
+  const { weeks, total } = await readFoodHistory('snacks-new-year', 'test');
+  assert.equal(weeks.current.from, '2026-12-28');
+  assert.equal(weeks.current.cents, 3000);
+  assert.equal(weeks.current.perGuestCents, null);
+  assert.equal(total, 2);
+  items.push({...snack,price:undefined});
+  const missing = await readFoodHistory('snacks-missing-price', 'test');
+  assert.equal(missing.weeks.current.cents, null);
+  assert.equal(missing.weeks.current.portions, 4);
+});
+
+test('Booked snack guests count valid package sizes, combine events and reject ambiguous counts', async t => {
+  const { readBookedGuestsByDate } = await import('../lib/staff/tickets.ts');
+  const events = ['a','b','c','d'].map((id, i) => ({
+    id, start:{date:i < 2 ? '2026-12-09' : '2026-12-10'}, status:'published',
+    unavailable_status:id === 'd' ? 'Cancelled' : null,
+  }));
+  t.mock.method(globalThis, 'fetch', async input => {
+    const id = new URL(input).searchParams.get('event_id');
+    assert.notEqual(id, 'd');
+    const ticket = {id:'1', event_id:id, status:'valid', description:id === 'c' ? 'Unknown' : 'Club 3 Guests'};
+    const data = id ? [ticket, {...ticket,id:'2',add_on_id:'extra'}, {...ticket,id:'3',status:'void'}] : events;
+    return Response.json({data,links:{next:null}});
+  });
+  const guests = await readBookedGuestsByDate('test', '2026-12-07', '2026-12-10');
+  assert.equal(guests.get('2026-12-09'), 6);
+  assert.equal(guests.get('2026-12-10'), null);
+});

@@ -1,0 +1,54 @@
+.weeks {
+  margin: 12px 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #dfcbb8;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.controls, .delta, .full {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.controls { margin-bottom: 10px; }
+.controls > div { background: #f3e5d9; }
+.controls button { min-height: 44px; }
+.controls .eye {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 50%;
+  color: var(--paper);
+  background: var(--card);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.card {
+  padding: clamp(10px, 3cqw, 16px);
+  border-radius: 15px;
+  background: var(--food-peach);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.card + .card { background: var(--station-door); }
+.weeks small { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.card strong, .full strong {
+  font: 400 clamp(18px, 6cqw, 26px)/1.2 var(--font-poly-bulky-only), sans-serif;
+  letter-spacing: -.025em;
+}
+.card strong { display: block; margin: 7px 0 2px; }
+.delta { padding: 11px 0; }
+.delta b { font-size: 16px; }
+.full { padding-top: 11px; border-top: 1px solid #dfcbb8; }
+.full strong { font-size: 18px; }
+.weeks > small { margin-top: 9px; }
+@container (max-width: 290px) {
+  .controls button { padding-inline: 9px; }
+  .card strong { font-size: 16px; }
+}

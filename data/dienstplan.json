@@ -409,5 +409,231 @@
     "names": [
       "Ana"
     ]
+  },
+  {
+    "date": "2026-12-11",
+    "role": "Bar",
+    "names": [
+      "Adri",
+      "Hamad"
+    ]
+  },
+  {
+    "date": "2026-12-11",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-11",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-12",
+    "role": "Bar",
+    "names": [
+      "Adri",
+      "Hamad"
+    ]
+  },
+  {
+    "date": "2026-12-12",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-12",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-13",
+    "role": "Bar",
+    "names": [
+      "Hamad",
+      "Adri"
+    ]
+  },
+  {
+    "date": "2026-12-13",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-13",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-13",
+    "role": "Door",
+    "names": [
+      "Saven"
+    ]
+  },
+  {
+    "date": "2026-12-16",
+    "role": "Bar",
+    "names": [
+      "Hamad",
+      "Adri"
+    ]
+  },
+  {
+    "date": "2026-12-16",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-16",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-16",
+    "role": "Door",
+    "names": [
+      "Saven"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "role": "Bar",
+    "names": [
+      "Adri",
+      "Hamad"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "role": "Service",
+    "names": [
+      "Laura"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "role": "Bar",
+    "names": [
+      "Adri",
+      "Hamad"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "role": "Bar",
+    "names": [
+      "Adri",
+      "Hamad"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "role": "Bar",
+    "names": [
+      "Hamad",
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "role": "Backstage",
+    "names": [
+      "Laura"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "role": "Door",
+    "names": [
+      "Saven"
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "role": "Bar",
+    "names": [
+      "Hamad",
+      "Adri"
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "role": "Backstage",
+    "names": [
+      "Joab"
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "role": "Service",
+    "names": [
+      "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "role": "Door",
+    "names": [
+      "Saven"
+    ]
   }
 ]

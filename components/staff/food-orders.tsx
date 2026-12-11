@@ -138,7 +138,7 @@ function demoHistory(): FoodHistory {
     ...day, closed: Date.parse(day.date + "T20:30:00Z"), uncategorized: false,
     cents: [2100,8400,7200,3600,7500,6900,14100,demo.totalCents][i],
   }));
-  const guests = new Map(days.map((day, i) => [day.date, [37,54,60,48,42,58,60,51][i]]));
+  const guests = new Map(days.map((day, i) => [day.date, [37,54,60,48,42,58,60,26][i]]));
   return {
     days, strongest: days[6], total: days.reduce((sum, day) => sum + day.portions, 0),
     weeks: compareSnackWeeks(sales, guests, Date.parse("2026-11-18T21:00:00Z")),

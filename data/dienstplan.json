@@ -433,6 +433,13 @@
     ]
   },
   {
+    "date": "2026-12-11",
+    "role": "Door",
+    "names": [
+      "Anna"
+    ]
+  },
+  {
     "date": "2026-12-12",
     "role": "Bar",
     "names": [
@@ -452,6 +459,13 @@
     "role": "Service",
     "names": [
       "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-12",
+    "role": "Door",
+    "names": [
+      "Anna"
     ]
   },
   {
@@ -535,6 +549,13 @@
     ]
   },
   {
+    "date": "2026-12-17",
+    "role": "Door",
+    "names": [
+      "Anna"
+    ]
+  },
+  {
     "date": "2026-12-18",
     "role": "Bar",
     "names": [
@@ -557,6 +578,13 @@
     ]
   },
   {
+    "date": "2026-12-18",
+    "role": "Door",
+    "names": [
+      "Anna"
+    ]
+  },
+  {
     "date": "2026-12-19",
     "role": "Bar",
     "names": [
@@ -576,6 +604,13 @@
     "role": "Service",
     "names": [
       "Adriano"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "role": "Door",
+    "names": [
+      "Anna"
     ]
   },
   {

@@ -184,7 +184,7 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
         {rows.map(([label,value])=><div key={label} className={s.row} data-total={label.startsWith('Gesamt')}>{label}<b>{euro(value)}</b></div>)}
         <small>Inklusivleistungen stecken bereits im Ticketpreis. Pro Gast zählt die gebuchte Personenzahl laut Ticket Tailor.</small>
         <HourChart night={selected}/>
-        <details className={s.group}><summary>SumUp-Artikel <ChevronDown size={18}/></summary>
+        <details className={s.group}><summary>Artikel &amp; Cocktails <ChevronDown size={18}/></summary>
           {receiptButton}
           {mix ? <><div className={s.row}>Erkannte Getränke <b>{euro(mix.drinks)}</b></div>
             <div className={s.row}>Bar Snacks <b>{euro(mix.snacks)}</b></div>
@@ -193,7 +193,7 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
             <div className={s.row}>Included Cocktails & Mocktails <b>{mix.includedCocktails==null?'–':mix.includedCocktails+' ×'}</b></div>
             <div className={s.row} data-total>Cocktails & Mocktails gesamt <b>{combinedCocktails(mix)==null?'–':combinedCocktails(mix)+' ×'}</b></div>
           </> : sales && <small>Keine vollständigen Artikeldaten.</small>}
-          <small>Bezahlte Verkaufspositionen nach Kategorie, vor Rückerstattungen. Die Artikel werden nicht zum Abendwert addiert.</small>
+          <small>SumUp: bezahlte Verkaufspositionen nach Kategorie, vor Rückerstattungen. Included Drinks: tatsächlich bestellte Cocktails und Mocktails. Die Stückzahlen werden nicht zum Abendwert addiert.</small>
         </details>
       </details>
       <details className={s.group}><summary>Monthly Awards <ChevronDown size={18}/></summary>

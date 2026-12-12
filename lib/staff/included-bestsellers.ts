@@ -10,11 +10,14 @@ const cocktailIds = new Set([
   "cuban-iced-tea","aperol-spritz","paloma","purple-no-rain",
   "crafted-lemonade","dubai-mule","the-artist-non-alc","free-jazzy-fizz","iced-tea",
 ]);
-// Keep historical retired cocktail IDs countable; wine and beer are excluded.
-const excludedIds = new Set(["1664-blanc","birra-moretti","tegernseer-hell","lugana","sauvignon-blanc","primitivo"]);
+// Keep historical cocktail IDs; unknown beverages are not cocktails by default.
+const cocktailNameKey=(name:string)=>name.normalize("NFD").replace(/\p{M}/gu,"").trim().toLowerCase().replace(/[\s-]+/g," ");
+const cocktailNames=new Set([...cocktailIds].map(cocktailNameKey).concat([
+  "basil infused gin tonic","og caipirinha","classic margarita","classic negroni",
+]));
 // Shared classification for the live Counter, history and monthly Awards.
 export function isIncludedCocktail(id:string,name:string) {
-  return cocktailIds.has(id)||(!excludedIds.has(id)&&!id&&!/^(birra moretti|tegernseer hell|lugana|sauvignon blanc|primitivo|1664 blanc)$/i.test(name));
+  return id ? cocktailIds.has(id) : cocktailNames.has(cocktailNameKey(name));
 }
 type Row = {id:string;status:string;items:{drinkId?:string;drinkName?:string;quantity?:number}[]};
 export type IncludedRanking = {products:{name:string;quantity:number}[];cocktailTotal:number;asOf:string;incomplete:number};

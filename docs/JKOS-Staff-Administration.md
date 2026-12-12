@@ -96,3 +96,8 @@ Vor Veröffentlichung muss der vollständige Deployment-Build erfolgreich sein; 
 - Weitere gestalterische Anpassungen anhand der tatsächlichen Nutzung.
 - Getränkemix, öffentlicher saisonaler Verlauf, Wochenkennzahlen und Payout-Builder separat besprechen.
 - Für einen echten Gastronomieanteil SumUp-Produkte gezielt klassifizieren; die jetzige Orientierung nicht entsprechend umbenennen.
+
+
+## Aktualisierung 12.12.2026 · Hall of Fame
+
+Aktueller Funktionsstand, Crew-PNG, gemeinsame Cocktailzählung sowie Entfall der manuellen Deckungsbeitragskalkulation: siehe [JK-Staff-OS.md](JK-Staff-OS.md#update-12-dezember-2026--hall-of-fame-monthly-awards-und-crew-png). Ältere Notizen sind Checkpoints. SumUp im Verlauf verwendet mittlerweile den Roséverlauf mit dunklerem ausgewähltem Monat; direkte Monatsauswahl und Monatsüberschrift in der Rosé-Kachel sind ebenfalls umgesetzt. Die bisherige Netto-Konvention (Ticket Tailor 7 %, SumUp 19 %) bleibt. Crew-PNG enthält keine Finanzdaten. Die Produktionsdarstellung und die vollständige historische Cocktailrangliste müssen nach dem Deployment geprüft werden.

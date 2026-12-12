@@ -20,7 +20,7 @@
 .stage .note { color:#586052; margin-top:14px; font-size:12px; }
 .trophy { width:clamp(66px,23cqw,116px); height:auto; flex-shrink:0; }
 .shell .tabs { display:inline-flex; max-width:100%; background:#f4f5f3; }
-.shell .tabs button { min-height:44px; font-size:clamp(12px,3.55cqw,15px); }
+.shell .tabs button { min-height:44px; font-weight:700; font-size:clamp(12px,3.55cqw,15px); }
 .shell .tabs button[aria-pressed=true] { background:#29463f; color:white; }
 .podium { display:flex; justify-content:center; align-items:stretch; gap:clamp(4px,1.6cqw,12px); margin:22px 0 14px; }
 .podium .medal {
@@ -98,7 +98,7 @@
   .stage header span { font-size:10px; }
 }
 .shell .options { display:flex; background:#f4f5f3; }
-.shell .options button { flex:1; min-height:44px; font-size:14px; }
+.shell .options button { flex:1; min-height:44px; font-size:14px; font-weight:700; }
 .shell .options button[aria-pressed=true] { background:#29463f; color:white; }
 .preview canvas { width:100%; max-width:430px; height:auto; border-radius:14px; display:block; margin:15px auto 4px; }
 .preview > div { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }

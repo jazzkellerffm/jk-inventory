@@ -1,5 +1,5 @@
 .shell {
-  --ink:#16382f; --gold:#ffe5a7; --rule:#dbdfd5;
+  --ink:#29463f; --gold:#f3e9d2; --rule:#dbdfd5;
   --display:var(--staff-display, var(--font-poly-bulky-only)),sans-serif;
   container-type:inline-size; letter-spacing:0;
   background:#fffef9; border-radius:25px; margin:18px 0 24px;
@@ -19,9 +19,9 @@
 .stage header p { margin:0; font-size:14px; }
 .stage .note { color:#586052; margin-top:14px; font-size:12px; }
 .trophy { width:clamp(66px,23cqw,116px); height:auto; flex-shrink:0; }
-.tabs { display:grid; grid-template-columns:1fr 1fr 2fr; padding:4px; background:#eaddc9; border-radius:24px; }
-.tabs button { min-height:40px; border-radius:22px; font-size:clamp(12px,3.55cqw,15px); font-weight:700; color:#474b40; }
-.tabs button[aria-pressed=true] { background:#fffef9; color:var(--ink); box-shadow:0 1px 5px #64441b20; }
+.shell .tabs { display:inline-flex; max-width:100%; background:#f4f5f3; }
+.shell .tabs button { min-height:44px; font-size:clamp(12px,3.55cqw,15px); }
+.shell .tabs button[aria-pressed=true] { background:#29463f; color:white; }
 .podium { display:flex; justify-content:center; align-items:stretch; gap:clamp(4px,1.6cqw,12px); margin:22px 0 14px; }
 .podium .medal {
   flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; text-align:center;
@@ -64,10 +64,12 @@
 .group .action { background:var(--ink); color:#fffefa; font-weight:700; padding:12px 16px; border-radius:24px; margin:10px 0 4px; font-size:14px; }
 .group .action:disabled { opacity:.7; }
 .awards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.awards button { padding:14px 12px; border-radius:16px; display:flex; flex-direction:column; text-align:left; background:#f4e5be; overflow-wrap:anywhere; }
-.awards button:nth-child(2),.awards button:nth-child(5) { background:#dfede6; }
-.awards button:nth-child(3),.awards button:nth-child(6) { background:#f8dfcf; }
+.awards button { padding:14px 12px; border-radius:16px; display:flex; flex-direction:column; text-align:left; background:#f3e1df; overflow-wrap:anywhere; }
+.awards button:nth-child(2) { background:#f3e9d2; }
+.awards button:nth-child(5) { background:#dfede6; grid-column:1/-1; }
+.awards button:nth-child(3) { background:#f8dfcf; }
 .awards button:nth-child(4) { background:#e9e5ee; }
+.awards button svg { width:18px; height:18px; stroke-width:1.75; }
 .awards button b { font:700 clamp(14px,4cqw,18px) var(--display); margin:12px 0 2px; }
 .awards button strong { font:700 clamp(15px,4.2cqw,24px) var(--display); padding:12px 0 3px; margin-top:auto; }
 .awards button small { font-size:12px; }
@@ -85,6 +87,7 @@
 .line { width:100%; max-height:240px; overflow:visible; }
 @container (min-width:620px) {
   .awards { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .awards button:nth-child(5) { grid-column:span 2; }
   .tabs { max-width:440px; }
   .medal .name { max-width:90%; }
 }
@@ -94,9 +97,9 @@
   .tabs button { font-size:11.5px; }
   .stage header span { font-size:10px; }
 }
-.options { display:flex; background:#edf0e9; padding:4px; border-radius:26px; }
-.options button { flex:1; border-radius:24px; min-height:40px; font-size:14px; font-weight:700; }
-.options button[aria-pressed=true] { background:var(--ink); color:var(--gold); }
+.shell .options { display:flex; background:#f4f5f3; }
+.shell .options button { flex:1; min-height:44px; font-size:14px; }
+.shell .options button[aria-pressed=true] { background:#29463f; color:white; }
 .preview canvas { width:100%; max-width:430px; height:auto; border-radius:14px; display:block; margin:15px auto 4px; }
 .preview > div { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
 .preview .action { display:inline-flex; align-items:center; gap:8px; text-decoration:none; min-height:44px; }

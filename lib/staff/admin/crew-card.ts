@@ -1,4 +1,4 @@
-import type { Night, SalesMix } from './hall';
+import { combinedCocktails, cocktailLeader, type Night, type SalesMix } from './hall';
 
 type Kind = 'cocktails' | 'portions' | 'guests';
 type Award = { kind: Kind; title: string; unit: string; count: number; date: string; name: string };
@@ -15,12 +15,11 @@ export function crewCard(nights: Pick<Night,'date'|'name'|'guests'>[], sales: Sa
     awards.push({kind,title,unit,count,date:n.date,name:/[€$£]|\bEUR\b/i.test(name)?'Jazzkeller Frankfurt':name});
   }
   if (!guestsOnly && sales && sorted.every(n=>sales[n.date])) {
-    for (const kind of ['cocktails','portions'] as const) {
-      const n = [...sorted].sort((a,b)=>sales[b.date][kind]-sales[a.date][kind])[0];
-      const count = sales[n.date][kind];
-      if (count > 0) add(kind, kind==='cocktails'?'King of Cocktails':'Snack King',
-        kind==='cocktails'?'Cocktails & Mocktails':count===1?'Snack-Portion':'Snack-Portionen', count, n);
-    }
+    const cocktail= cocktailLeader(sorted,sales);
+    if(cocktail) add('cocktails','King of Cocktails','Cocktails & Mocktails',combinedCocktails(sales[cocktail.date])!,cocktail);
+    const snack=[...sorted].sort((a,b)=>sales[b.date].portions-sales[a.date].portions)[0];
+    const count=sales[snack.date].portions;
+    if(count>0)add('portions','Snack King',count===1?'Snack-Portion':'Snack-Portionen',count,snack);
   }
   const guestMode = !awards.length;
   for (const [index,n] of byGuests.slice(0,guestMode?3:1).entries()) {
@@ -31,7 +30,7 @@ export function crewCard(nights: Pick<Night,'date'|'name'|'guests'>[], sales: Sa
 }
 
 export function paintCrewCard(c:CanvasRenderingContext2D, card:CrewCard, display:string, body:string) {
-  const paper='#fff9e9', ink='#12352d', gold='#f5d992';
+  const ink='#29463f', muted='#53625a', rule='#cfc3aa';
   function rect(x:number,y:number,w:number,h:number,r:number,fill:string|CanvasGradient) {
     c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
   }
@@ -49,58 +48,44 @@ export function paintCrewCard(c:CanvasRenderingContext2D, card:CrewCard, display
     while(chars.length && c.measureText(value).width>max){chars.pop();value=chars.join('').trimEnd()+'…';}
     c.fillText(value,x,y);
   }
-  function spark(x:number,y:number,size:number,color:string){
-    c.save();c.translate(x,y);c.scale(size/20,size/20);
-    line('M0 -20 Q2 -2 17 0 Q2 2 0 20 Q-2 2 -17 0 Q-2 -2 0 -20',color);c.restore();
-  }
+  // Quiet 24-unit outline icons in the same visual language as Staff OS.
   function icon(kind:Kind,x:number,y:number){
-    c.save();c.translate(x,y);c.lineJoin='round';c.lineCap='round';
-    rect(-81,-81,162,162,81,ink);
+    c.save();c.translate(x,y);c.scale(2.5,2.5);c.lineJoin='round';c.lineCap='round';
     if(kind==='cocktails'){
-      line('M-42 -23 L42 -23 L0 16 Z M0 16 V47 M-24 47 H24','',paper,6);
-      line('M-30 -15 H30 L0 11Z',gold);
-      line('M-5 0 L33 -49','',gold,4);
-      rect(7,-39,23,20,10,'#b9d490');rect(14,-35,9,9,5,'#c96137');
-      spark(-29,-42,10,paper);
+      line('M8 22H16 M12 11V22 M3 3H21L12 13Z','',ink,1.8);
     }else if(kind==='portions'){
-      line('M-45 0 L-29 -40 L2 -12 L13 -47 L44 -5 Z',gold,paper,4);
-      line('M-14 -7 L-4 -29 L22 -2 Z','#de905c',paper,3);
-      line('M-49 -2 H49 Q41 32 19 34 H-19 Q-41 32 -49 -2Z',paper);
-      line('M-18 42 H18','',gold,6);
+      line('M3 2V9C3 10.1 3.9 11 5 11H7C8.1 11 9 10.1 9 9V2 M6 2V22 M21 2V22 M21 2C17.5 4.5 16 7.5 16 11V13H21','',ink,1.8);
     }else{
-      for(const dx of [-28,28]){rect(dx-15,-31,30,30,15,gold);rect(dx-23,5,46,29,14,gold);}
-      rect(-24,-49,48,48,24,ink);rect(-18,-43,36,36,18,paper);
-      rect(-33,-2,66,50,24,ink);rect(-27,4,54,39,19,paper);
+      line('M16 21V19A4 4 0 0 0 12 15H6A4 4 0 0 0 2 19V21 M22 21V19A4 4 0 0 0 19 15.1 M16 3.1A4 4 0 0 1 16 10.9','',ink,1.8);
+      c.beginPath();c.arc(9,7,4,0,Math.PI*2);c.strokeStyle=ink;c.lineWidth=1.8;c.stroke();
     }
     c.restore();
   }
   const bg=c.createLinearGradient(0,0,1080,1350);
-  bg.addColorStop(0,'#1d493d');bg.addColorStop(1,'#09251f');
+  bg.addColorStop(0,'#fff8e9');bg.addColorStop(1,'#f3e9d2');
   rect(0,0,1080,1350,0,bg);
   const title=new Date(card.month+'-01T12:00Z').toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'});
   const d=(date:string)=>new Date(date+'T12:00Z').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'});
-  label('JAZZKELLER FRANKFURT',62,86,32,gold,610);
-  label(title,1018,86,32,paper,390,false,true);
-  line('M62 122H1018','',gold,2);
-  label(card.mode==='awards'?'Crew Awards':'Full House',54,254,128,paper,817);
-  spark(959,205,51,gold);spark(1004,164,18,paper);spark(910,246,14,gold);
-  label(card.mode==='awards'?'Best of the month':'Die bestbesuchten Abende nach Buchungen',63,318,38,gold,960,false);
+  label('JAZZKELLER FRANKFURT',62,86,32,ink,610);
+  label(title,1018,86,32,muted,390,false,true);
+  line('M62 122H1018','',rule,2);
+  label(card.mode==='awards'?'Crew Awards':'Full House',54,254,116,ink,960);
+  label(card.mode==='awards'?'Best of the month':'Die bestbesuchten Abende nach Buchungen',63,318,38,muted,960,false);
   const step=Math.min(365,870/card.awards.length);
   card.awards.forEach((a,i)=>{
     const y=364+(870-step*card.awards.length)/2+i*step;
     const mid=y+(step-20)/2;
-    const fill=c.createLinearGradient(58,y,1022,y+250);
-    const tones=[['#edbf6d','#fff0bc','#ecc47c'],['#cfdbd6','#f4f4e9','#d9e3da'],['#e9996d','#ffdbc0','#f0af84']][i];
-    tones.forEach((color,j)=>fill.addColorStop(j*.5,color));
-    rect(58,y,964,step-20,42,fill);
-    icon(a.kind,184,mid);
-    label(a.title,303,mid-52,51,ink,490);
-    label(d(a.date),976,mid-54,32,ink,180,false,true);
-    label(String(a.count),301,mid+45,96,ink,230);
+    const awardTones={cocktails:'#e9e5ee',portions:'#f8dfcf',guests:'#dfede6'};
+    const podiumTones=['#f1e0bd','#e7ebe7','#f6ddcc'];
+    rect(58,y,964,step-20,36,card.mode==='awards'?awardTones[a.kind]:podiumTones[i]);
+    icon(a.kind,91,mid-96);
+    label(a.title,165,mid-50,51,ink,610);
+    label(d(a.date),976,mid-52,32,muted,190,false,true);
+    label(String(a.count),88,mid+47,96,ink,240);
     const width=c.measureText(String(a.count)).width;
-    label(a.unit,321+width,mid+40,35,ink,650-width,false);
-    label(a.name,304,mid+99,34,ink,670,false);
+    label(a.unit,108+width,mid+42,35,ink,850-width,false);
+    label(a.name,88,mid+99,34,muted,880,false);
   });
-  label('JKOS   /   '+card.count+(card.count===1?' Abend':' Abende'),62,1294,31,gold,450);
-  label('Stand bis '+d(card.through),1018,1294,30,paper,495,false,true);
+  label('JKOS   /   '+card.count+(card.count===1?' Abend':' Abende'),62,1294,31,ink,450);
+  label('Stand bis '+d(card.through),1018,1294,30,muted,495,false,true);
 }

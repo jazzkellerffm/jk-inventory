@@ -1,9 +1,9 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { ChevronDown, ChevronRight, Martini, Users, ChartNoAxesCombined, Utensils, Wine, Coins } from 'lucide-react';
+import { ChevronDown, ChevronRight, Martini, Users, Utensils, Wine, Coins } from 'lucide-react';
 import type { AdminSummary } from '@/lib/staff/admin/data';
-import { buildHall, rank, series, euroInput, type Night, type Costs, type Metric, type SalesMix } from '@/lib/staff/admin/hall';
+import { buildHall, rank, series, combinedCocktails, cocktailLeader, type Night, type SalesMix } from '@/lib/staff/admin/hall';
 import { historyMonth } from '@/lib/staff/admin/history-window';
 import { CrewExport } from './crew-export';
 import s from './hall-of-fame.module.css';
@@ -13,8 +13,7 @@ const euro = (n?:number|null) => n == null ? '–' : money.format(n/100);
 const date = (d:string) => d.slice(8)+'.'+d.slice(5,7)+'.';
 const full = (d:string) => new Date(d+'T12:00Z').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'});
 const monthLabel = (m:string) => new Date(m+'-01T12:00Z').toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'});
-const metrics = {gross:'Brutto',net:'Netto',margin:'Deckungsbeitrag'};
-const fields = {band:'Gagen',team:'Personal',other:'Übrige variable Kosten'};
+const metrics = {gross:'Brutto',net:'Netto'};
 const colors = ['#246557','#a95d39','#7a638d','#9c7416','#53789c','#a44267'];
 
 function HourChart({night}:{night:Night}) {
@@ -102,15 +101,14 @@ function Trend({data,nights,expired}:{data:AdminSummary;nights:Night[];expired:(
 }
 
 export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>void}) {
-  const [metric,setMetric]=useState<Metric>('gross');
+  const [metric,setMetric]=useState<keyof typeof metrics>('gross');
   const [chosen,setChosen]=useState('');
-  const [costs,setCosts]=useState<Record<string,Costs>>({});
   const [sales,setSales]=useState<SalesMix>();
   const [status,setStatus]=useState<'idle'|'busy'|'failed'>('idle');
   const controller=useRef<AbortController|null>(null);
   const detail=useRef<HTMLDetailsElement>(null);
   useEffect(()=>()=>controller.current?.abort(),[]);
-  const {nights,missing,issues,unavailable}=buildHall(data,costs);
+  const {nights,missing,issues,unavailable}=buildHall(data);
   const ranked=rank(nights,metric);
   const selected=nights.find(n=>n.date===chosen) ?? ranked[0] ?? nights[0];
   const choose=(d:string)=>{
@@ -121,6 +119,7 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
     }
   };
   async function loadSales() {
+    controller.current?.abort();
     const c=new AbortController();
     controller.current=c;
     setStatus('busy');
@@ -133,15 +132,14 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
       if(!c.signal.aborted){setSales(result.sales);setStatus('idle');}
     } catch { if(!c.signal.aborted)setStatus('failed'); }
   }
-  const receiptLeader=(key:'portions'|'cocktails')=>sales && nights.every(n=>sales[n.date])
+  const receiptLeader=(key:'portions')=>sales && nights.every(n=>sales[n.date])
     ? [...nights].filter(n=>sales[n.date][key]>0).sort((a,b)=>sales[b.date][key]-sales[a.date][key])[0] : undefined;
   const awards=[
     {title:'Bar Champion',label:'SumUp',icon:Wine,winner:rank(nights,'bar')[0],show:(n:Night)=>euro(n.bar)},
     {title:'Big Spenders',label:'SumUp je Gast',icon:Coins,winner:rank(nights,'spend')[0],show:(n:Night)=>euro(n.spend)},
     {title:'Snack King',label:'Portionen · Umsatz',icon:Utensils,winner:receiptLeader('portions'),show:(n:Night)=>sales?.[n.date]?.portions+' × · '+euro(sales?.[n.date]?.snacks)},
-    {title:'King of Cocktails',label:'Cocktails & Mocktails',icon:Martini,winner:receiptLeader('cocktails'),show:(n:Night)=>sales?.[n.date]?.cocktails+' ×'},
+    {title:'King of Cocktails',label:'SumUp + Included Drinks',icon:Martini,winner:cocktailLeader(nights,sales),show:(n:Night)=>combinedCocktails(sales?.[n.date])+' ×'},
     {title:'Full House',label:'Gebuchte Gäste',icon:Users,winner:rank(nights,'guests')[0],show:(n:Night)=>String(n.guests)},
-    {title:'Most Profitable',label:'Deckungsbeitrag',icon:ChartNoAxesCombined,winner:rank(nights,'margin')[0],show:(n:Night)=>euro(n.margin)},
   ];
   const mix=sales?.[selected?.date];
   const podium=ranked.slice(0,3);
@@ -151,14 +149,15 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
     ['Ticket Tailor netto · 7 %',selected.netTickets],['SumUp netto · 19 %',selected.netBar],['Gesamt netto',selected.net],
     ['Brutto pro Gast',selected.perGuest],['SumUp pro Gast',selected.spend]
   ] as const;
-  const receiptButton = !sales && <button className={s.action} type="button" disabled={status==='busy'} onClick={loadSales}>
-    {status==='busy'?'SumUp-Belege werden geladen …':status==='failed'?'Belege erneut laden':'Snacks & Cocktails auswerten'}</button>;
+  const cocktailIncomplete = !!sales && nights.some(n=>combinedCocktails(sales?.[n.date])===null);
+  const receiptButton = (!sales || cocktailIncomplete) && <button className={s.action} type="button" disabled={status==='busy'} onClick={loadSales}>
+    {status==='busy'?'SumUp-Belege werden geladen …':status==='failed'||cocktailIncomplete?'Belege erneut laden':'Snacks & Cocktails auswerten'}</button>;
   return <section className={s.shell} aria-label="Jazzkeller Hall of Fame">
     <div className={s.stage}>
       <header><div><span>JAZZKELLER · TOP 5</span><h2>Hall of Fame</h2><p>{monthLabel(data.month)} · {nights.length} {nights.length===1?'Abend':'Abende'}</p></div><Image className={s.trophy} src="/jkos-pokal.webp" width={432} height={432} alt="" unoptimized /></header>
       {selected && <>
-        <div role="group" aria-label="Rangliste nach" className={s.tabs}>
-          {(Object.keys(metrics) as Metric[]).map(k=><button type="button" key={k} aria-pressed={metric===k} onClick={()=>{setMetric(k);setChosen('');}}>{metrics[k]}</button>)}
+        <div role="group" aria-label="Rangliste nach" className={'service-switch '+s.tabs}>
+          {(Object.keys(metrics) as (keyof typeof metrics)[]).map(k=><button type="button" key={k} aria-pressed={metric===k} onClick={()=>{setMetric(k);setChosen('');}}>{metrics[k]}</button>)}
         </div>
         {!!podium.length && <div className={s.podium}>
           {podium.map((n,i)=><button type="button" className={s.medal} data-rank={i+1} key={n.date}
@@ -170,7 +169,6 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
         {ranked.slice(3,5).map((n,i)=><button className={s.placeRow} type="button" key={n.date} onClick={()=>choose(n.date)}>
           <b>{i+4}</b><span>{full(n.date)}<small>{n.name}</small></span><strong>{euro(n[metric])}</strong><ChevronRight size={16}/>
         </button>)}
-        {metric==='margin' && <p>{ranked.length} von {nights.length} Abenden kalkuliert. Kosten in den Abenddetails ergänzen.</p>}
         <p className={s.note}>Ticket Tailor + SumUp · abgeschlossene Abende ab 03 Uhr im Ranking. Ohne separate Barkasse.</p>
       </>}
       {!selected && <p role="status">{unavailable?'Ticket Tailor oder SumUp ist gerade nicht verfügbar.':'Noch keine vollständig erfassten, abgeschlossenen Abende.'}</p>}
@@ -191,35 +189,25 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
           {mix ? <><div className={s.row}>Erkannte Getränke <b>{euro(mix.drinks)}</b></div>
             <div className={s.row}>Bar Snacks <b>{euro(mix.snacks)}</b></div>
             <div className={s.row}>Sonstige Artikel <b>{euro(mix.other)}</b></div>
-            <div className={s.row}>Cocktails & Mocktails <b>{mix.cocktails} ×</b></div>
+            <div className={s.row}>Cocktails & Mocktails · SumUp <b>{mix.cocktailsComplete===true?mix.cocktails+' ×':'–'}</b></div>
+            <div className={s.row}>Included Cocktails & Mocktails <b>{mix.includedCocktails==null?'–':mix.includedCocktails+' ×'}</b></div>
+            <div className={s.row} data-total>Cocktails & Mocktails gesamt <b>{combinedCocktails(mix)==null?'–':combinedCocktails(mix)+' ×'}</b></div>
           </> : sales && <small>Keine vollständigen Artikeldaten.</small>}
           <small>Bezahlte Verkaufspositionen nach Kategorie, vor Rückerstattungen. Die Artikel werden nicht zum Abendwert addiert.</small>
-        </details>
-        <details className={s.group}><summary>Kosten kalkulieren <ChevronDown size={18}/></summary>
-          <small>Direkte Kosten netto in Euro, bei keinen Kosten 0 eintragen. Nur für diese Ansicht. Monatswechsel, Sperren oder Neuladen löscht die Eingaben.</small>
-          {(Object.keys(fields) as (keyof Costs)[]).map(k=>{
-            const value=costs[selected.date]?.[k]??'';
-            return <label className={s.row} key={k}>{fields[k]}<input inputMode="decimal" autoComplete="off" placeholder="–" value={value}
-              aria-invalid={!!value && euroInput(value)===null} onChange={e=>{
-                const v=e.target.value;
-                setCosts(old=>({...old,[selected.date]:{...old[selected.date],[k]:v}}));
-              }}/></label>;
-          })}
-          <div className={s.row} data-total>Deckungsbeitrag <b>{euro(selected.margin)}</b></div>
-          <small>Netto abzüglich aller drei Kostenpositionen, vor Fixkosten.</small>
         </details>
       </details>
       <details className={s.group}><summary>Monthly Awards <ChevronDown size={18}/></summary>
         <div className={s.awards}>
-          {awards.map(({title,label,icon:Icon,winner,show},i)=><button type="button" key={title} disabled={!winner} onClick={()=>winner && choose(winner.date)}>
+          {awards.map(({title,label,icon:Icon,winner,show})=><button type="button" key={title} disabled={!winner} onClick={()=>winner && choose(winner.date)}>
             <Icon size={20}/><b>{title}</b><small>{label}</small>
-            <strong>{winner?show(winner):i===5?'Kosten offen':(i===2||i===3)&&!sales?'Belege laden':'–'}</strong>
+            <strong>{winner?show(winner):(title==='Snack King'||title==='King of Cocktails')&&!sales?'Belege laden':title==='King of Cocktails'&&cocktailIncomplete?'Daten offen':'–'}</strong>
             {winner && <small>{date(winner.date)} · {winner.name}</small>}
           </button>)}
         </div>
         {receiptButton}
         {sales && nights.some(n=>!sales[n.date]) && <small>Belege unvollständig. Snack- und Cocktailwertung bleiben offen.</small>}
-        <small>Jeweils höchster bekannter Wert. Der Deckungsbeitrag berücksichtigt nur kalkulierte Abende. Bei Gleichstand steht das frühere Datum vorn.</small>
+        {cocktailIncomplete && <small>Cocktailwertung noch offen: SumUp oder Included Drinks sind nicht vollständig abgeglichen.</small>}
+        <small>Jeweils höchster bekannter Wert. Cocktails &amp; Mocktails aus SumUp und bestellten Included Drinks, keine gebuchten Ansprüche. Bei Gleichstand steht das frühere Datum vorn.</small>
       </details>
       <CrewExport nights={nights} sales={sales} load={loadSales} status={status}/>
       <Graphs nights={nights} choose={choose} selected={selected.date}/>

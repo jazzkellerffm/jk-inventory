@@ -1,4 +1,5 @@
 import "server-only";
+import { serviceDate } from "./service-day";
 import { bestsellerStart, type BestsellerPeriod } from "./bestseller-period";
 
 const cocktailIds = new Set([
@@ -11,6 +12,10 @@ const cocktailIds = new Set([
 ]);
 // Keep historical retired cocktail IDs countable; wine and beer are excluded.
 const excludedIds = new Set(["1664-blanc","birra-moretti","tegernseer-hell","lugana","sauvignon-blanc","primitivo"]);
+// Shared classification for the live Counter, history and monthly Awards.
+export function isIncludedCocktail(id:string,name:string) {
+  return cocktailIds.has(id)||(!excludedIds.has(id)&&!id&&!/^(birra moretti|tegernseer hell|lugana|sauvignon blanc|primitivo|1664 blanc)$/i.test(name));
+}
 type Row = {id:string;status:string;items:{drinkId?:string;drinkName?:string;quantity?:number}[]};
 export type IncludedRanking = {products:{name:string;quantity:number}[];cocktailTotal:number;asOf:string;incomplete:number};
 const cache = new Map<string,{until:number;value:Promise<IncludedRanking>}>();
@@ -46,7 +51,7 @@ export function readIncludedRanking(period:BestsellerPeriod):Promise<IncludedRan
           const normalized=id||name.normalize("NFC").toLocaleLowerCase("de");
           const previous=totals.get(normalized);
           if(previous)previous.quantity+=quantity;else totals.set(normalized,{name,quantity});
-          if(cocktailIds.has(id)||(!excludedIds.has(id)&&!id && !/^(birra moretti|tegernseer hell|lugana|sauvignon blanc|primitivo|1664 blanc)$/i.test(name)))cocktailTotal+=quantity;
+          if(isIncludedCocktail(id,name))cocktailTotal+=quantity;
         }
       }
       if(rows.length<500)return {products:[...totals.values()].sort((a,b)=>b.quantity-a.quantity||a.name.localeCompare(b.name,"de")).slice(0,10),cocktailTotal,asOf:new Date(now).toISOString(),incomplete};
@@ -59,35 +64,44 @@ export function readIncludedRanking(period:BestsellerPeriod):Promise<IncludedRan
   return value;
 }
 
-// Same cocktail classification as the live Included Drinks Counter, for one completed night.
-export async function readIncludedCocktailRange(start:number,end:number):Promise<number>{
+// One complete, paginated read, grouped by the same 03:00 service day.
+export async function readIncludedCocktailNights(start:number,end:number):Promise<Record<string,number>>{
+  if(end<=start)return {};
   const origin=process.env.INCLUDED_DRINKS_SUPABASE_URL,apiKey=process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY;
   if(!origin||!apiKey)throw new Error("Included Drinks not configured");
   const url=new URL("/rest/v1/orders",origin);
-  url.searchParams.set("select","id,status,items");
+  url.searchParams.set("select","id,status,created_at,items");
   url.searchParams.append("created_at","gte."+new Date(start).toISOString());
   url.searchParams.append("created_at","lt."+new Date(end).toISOString());
   url.searchParams.set("status","in.(open,served)");
   url.searchParams.set("order","created_at.desc,id.desc");
   url.searchParams.set("limit","500");
-  let total=0;
+  const nights:Record<string,number>={},seen=new Set<string>();
   for(let offset=0;offset<10000;offset+=500){
     url.searchParams.set("offset",String(offset));
     const res=await fetch(url,{headers:{apikey:apiKey},cache:"no-store",signal:AbortSignal.timeout(10000)});
     if(!res.ok)throw new Error("Included Drinks history unavailable");
-    const rows:Row[]=await res.json();
+    const rows:(Row & {created_at:string})[]=await res.json();
     if(!Array.isArray(rows))throw new Error("Invalid Included Drinks history");
     for(const row of rows){
-      if(!Array.isArray(row.items))throw new Error("Incomplete Included Drinks order");
+      const at=Date.parse(row.created_at);
+      if(!row.id||seen.has(row.id)||!Number.isFinite(at)||at<start||at>=end||!["open","served"].includes(row.status)||!Array.isArray(row.items))throw new Error("Incomplete Included Drinks order");
+      seen.add(row.id);
+      const date=serviceDate(at);
+      nights[date]??=0;
       for(const item of row.items){
         const id=typeof item.drinkId==="string"?item.drinkId.trim():"";
         const name=typeof item.drinkName==="string"?item.drinkName.trim():id;
         const quantity=item.quantity;
         if(!name||typeof quantity!=="number"||!Number.isFinite(quantity)||quantity<=0)throw new Error("Incomplete Included Drinks item");
-        if(cocktailIds.has(id)||(!excludedIds.has(id)&&!id&&!/^(birra moretti|tegernseer hell|lugana|sauvignon blanc|primitivo|1664 blanc)$/i.test(name)))total+=quantity;
+        if(isIncludedCocktail(id,name))nights[date]+=quantity;
       }
     }
-    if(rows.length<500)return total;
+    if(rows.length<500)return nights;
   }
   throw new Error("Included Drinks pagination limit reached");
+}
+
+export async function readIncludedCocktailRange(start:number,end:number):Promise<number>{
+  return Object.values(await readIncludedCocktailNights(start,end)).reduce((sum,n)=>sum+n,0);
 }

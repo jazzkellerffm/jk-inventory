@@ -3,23 +3,27 @@ import { snackCents, type Sale } from '../food';
 import { readSalesWindow, request } from '../sumup-sales';
 import { serviceDate, serviceStart } from '../service-day';
 import { historyMonth } from './history-window';
+import { readIncludedCocktailNights } from '../included-bestsellers';
 import { privateMemo } from './private-cache';
 import type { SalesMix } from './hall';
 
 export function measureSale(sale: Sale) {
   if (sale.currency?.code !== 'EUR' || !sale.items?.length) throw Error('Invalid receipt');
-  const result = { snacks: 0, portions: 0, cocktails: 0, drinks: 0, other: 0 };
+  const result = { snacks: 0, portions: 0, cocktails: 0, drinks: 0, other: 0, cocktailsComplete: true };
   for (const item of sale.items) {
     if (item.quantity === 0 || ['DEPOSIT','FEE','GIFT_CARD'].includes(item.type ?? '')) continue;
     const value = snackCents([item], sale.currency.scale);
     if (value === null || !Number.isSafeInteger(item.quantity) || item.quantity < 0) throw Error('Incomplete receipt');
     const categories = item.categories?.map(c => c.name.trim().toLowerCase()) ?? [];
-    const cocktail = categories.some(c => /^(cocktails|mocktails)$/.test(c));
+    const generic = /^(drinks?|getränke|custom amount|custom item|benutzerdefinierter betrag|freier betrag)$/i.test(item.name?.trim()??'');
+    const product = item.type !== 'CUSTOM' && !generic && (item.type === 'CATALOG' || categories.length>0);
+    const cocktail = product && categories.some(c => /^(cocktails|mocktails)$/.test(c));
+    if(product && (!categories.length || !item.name?.trim())) result.cocktailsComplete=false;
+    if(cocktail) result.cocktails += item.quantity;
     if (item.type === 'CUSTOM') result.other += value;
     else if (categories.includes('bar snacks')) { result.snacks += value; result.portions += item.quantity; }
     else if (cocktail || categories.some(c => /^(drinks|getränke|soft drinks|softdrinks|bier|beer|biere|wein|weine|wine|spirituosen|spirits|schaumwein|kaffee|coffee|longdrinks|wasser|aperitif|champagner)$/.test(c))) {
       result.drinks += value;
-      if (cocktail) result.cocktails += item.quantity;
     } else result.other += value;
   }
   return result;
@@ -31,7 +35,8 @@ export async function readHallSales(month: string) {
   const start = (m: string) => serviceStart(Date.parse(m + '-01T12:00Z'));
   const from = start(month), end = Math.min(serviceStart(Date.now()), start(historyMonth(month,1)));
   if (end <= from) return {};
-  return privateMemo('hall-sales:' + month + ':' + end, merchant + token, 1800000, async () => {
+  const included = privateMemo('hall-included-v1:' + month + ':' + end, process.env.INCLUDED_DRINKS_SUPABASE_URL + ':' + process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY, 300000, () => readIncludedCocktailNights(from,end)).catch(()=>null);
+  const paid = privateMemo('hall-sales-v2:' + month + ':' + end, merchant + token, 1800000, async () => {
     const deadline = Date.now() + 235000;
     const sales = await readSalesWindow(merchant, token, from, end - 1, deadline, async (id, closed) => {
       const row = await request('https://api.sumup.com/v1.0/merchants/' + encodeURIComponent(merchant) +
@@ -41,9 +46,12 @@ export async function readHallSales(month: string) {
     });
     const dates: SalesMix = {};
     for (const {date, mix} of sales) {
-      const entry = dates[date] ??= { snacks: 0, portions: 0, cocktails: 0, drinks: 0, other: 0 };
-      for (const k of Object.keys(mix) as (keyof typeof mix)[]) entry[k] += mix[k];
+      const entry = dates[date] ??= { snacks: 0, portions: 0, cocktails: 0, drinks: 0, other: 0, cocktailsComplete: true };
+      for (const k of ['snacks','portions','cocktails','drinks','other'] as const) entry[k] += mix[k];
+      entry.cocktailsComplete = entry.cocktailsComplete && mix.cocktailsComplete;
     }
     return dates;
   });
+  const [dates,inc]=await Promise.all([paid,included]);
+  return Object.fromEntries(Object.entries(dates).map(([date,mix])=>[date,{...mix,includedCocktails:inc===null?null:inc[date]??0}]));
 }

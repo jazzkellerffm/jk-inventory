@@ -4,7 +4,18 @@ import { ticketTotal, type NightFinance } from './finance';
 
 export type Costs = Partial<Record<'band' | 'team' | 'other', string>>;
 export type Metric = 'gross' | 'net' | 'margin';
-export type SalesMix = Record<string, { snacks: number; portions: number; drinks: number; cocktails: number; other: number }>;
+export type SalesMix = Record<string, { snacks: number; portions: number; drinks: number; cocktails: number; other: number; cocktailsComplete?: boolean; includedCocktails?: number|null }>;
+
+export function combinedCocktails(mix:SalesMix[string]|undefined):number|null {
+  if(!mix||mix.cocktailsComplete!==true||typeof mix.includedCocktails!=='number'||
+    !Number.isSafeInteger(mix.includedCocktails)||mix.includedCocktails<0||!Number.isSafeInteger(mix.cocktails)||mix.cocktails<0)return null;
+  return mix.cocktails+mix.includedCocktails;
+}
+
+export function cocktailLeader<T extends {date:string}>(nights:T[],sales:SalesMix|undefined):T|undefined {
+  if(!sales||nights.some(n=>combinedCocktails(sales[n.date])===null))return undefined;
+  return [...nights].filter(n=>combinedCocktails(sales[n.date])!>0).sort((a,b)=>combinedCocktails(sales[b.date])!-combinedCocktails(sales[a.date])!||a.date.localeCompare(b.date))[0];
+}
 
 export function euroInput(raw?: string) {
   if (!raw || !/^\d{1,7}([.,]\d{1,2})?$/.test(raw.trim())) return null;

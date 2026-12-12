@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download, Share2 } from 'lucide-react';
 import { crewCard, paintCrewCard, type CrewCard } from '@/lib/staff/admin/crew-card';
-import type { Night, SalesMix } from '@/lib/staff/admin/hall';
+import { combinedCocktails, type Night, type SalesMix } from '@/lib/staff/admin/hall';
 import s from './hall-of-fame.module.css';
 
 function Preview({card}:{card:CrewCard}) {
@@ -55,14 +55,15 @@ export function CrewExport({nights,sales,load,status}:{nights:Night[];sales?:Sal
   return <details className={s.group} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary><span>Crew-Karte · PNG<small>Für WhatsApp · ohne Finanzdaten</small></span><ChevronDown size={18}/></summary>
     {open && <>
-      <div className={s.options}>
+      <div className={'service-switch '+s.options}>
         <button type="button" aria-pressed={!guests} onClick={()=>setGuests(false)}>Crew Awards</button>
         <button type="button" aria-pressed={guests} onClick={()=>setGuests(true)}>Full House</button>
       </div>
-      <small>{guests?'Die drei stärksten Abende nach gebuchten Gästen.':'Cocktails inklusive Mocktails und Snack-Portionen aus SumUp sowie gebuchte Gäste. Gewertet wird die höchste Stückzahl pro Abend.'}</small>
+      <small>{guests?'Die drei stärksten Abende nach gebuchten Gästen.':'Cocktails & Mocktails aus SumUp und Included Drinks, Snack-Portionen aus SumUp sowie gebuchte Gäste. Gewertet wird die höchste Stückzahl pro Abend.'}</small>
       {!ready && <button type="button" className={s.action} disabled={status==='busy'} onClick={load}>
         {status==='busy'?'Belege werden geladen …':status==='failed'?'Belege erneut laden':'Crew Awards erstellen'}</button>}
       {status==='failed' && !guests && <small>Belege nicht verfügbar. Full House funktioniert ohne Artikelabfrage.</small>}
+      {ready && !guests && sales && nights.some(n=>combinedCocktails(sales[n.date])===null) && <small>Cocktailwertung noch nicht vollständig. <button className={s.action} type="button" disabled={status==='busy'} onClick={load}>{status==='busy'?'Lädt …':'Erneut laden'}</button></small>}
       {ready && !guests && card?.mode==='guests' && <small>Keine vollständige Artikelwertung möglich. Hier ist die Gästeübersicht.</small>}
       {ready && (card?<Preview key={JSON.stringify(card)} card={card}/>:<small>Keine auswertbaren Zahlen für die Karte.</small>)}
     </>}

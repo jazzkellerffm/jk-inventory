@@ -1,5 +1,6 @@
 'use client';
-import { useState, useRef, useEffect, useId } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import Image from 'next/image';
 import { ChevronDown, ChevronRight, Martini, Users, ChartNoAxesCombined, Utensils, Wine, Coins } from 'lucide-react';
 import type { AdminSummary } from '@/lib/staff/admin/data';
 import { buildHall, rank, series, euroInput, type Night, type Costs, type Metric, type SalesMix } from '@/lib/staff/admin/hall';
@@ -15,23 +16,6 @@ const monthLabel = (m:string) => new Date(m+'-01T12:00Z').toLocaleDateString('de
 const metrics = {gross:'Brutto',net:'Netto',margin:'Deckungsbeitrag'};
 const fields = {band:'Gagen',team:'Personal',other:'Übrige variable Kosten'};
 const colors = ['#246557','#a95d39','#7a638d','#9c7416','#53789c','#a44267'];
-
-function Trophy() {
-  const id = useId();
-  return <svg className={s.trophy} viewBox="0 0 116 102" aria-hidden="true">
-    <defs><linearGradient id={id}><stop stopColor="#ae722f"/><stop offset=".24" stopColor="#ffe7a7"/><stop offset=".42" stopColor="#fff7d4"/><stop offset=".67" stopColor="#d59d49"/><stop offset="1" stopColor="#ffe9a7"/></linearGradient></defs>
-    <g stroke={'url(#'+id+')'} strokeWidth="5" fill="none">
-      <path d="M37 24H16Q15 54 48 54M79 24H100Q101 54 68 54"/>
-    </g>
-    <g fill={'url(#'+id+')'}>
-      <path d="M30 14H86Q84 54 63 61V71Q63 76 75 78V83H41V78Q53 76 53 71V61Q32 54 30 14"/>
-      <rect x="28" y="12" width="60" height="5" rx="2.5"/><rect x="36" y="85" width="44" height="6" rx="2"/>
-      <path d="m15 59 2 7 7 2-7 2-2 7-2-7-7-2 7-2zM101 1l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>
-    </g>
-    <path d="m58 23 3.5 8 9 1-7 6 2 9-7.5-5-7.5 5 2-9-7-6 9-1z" fill="#835421"/>
-    <path d="M33 18H83M44 79H72" stroke="#a06d32" strokeWidth="1.5"/>
-  </svg>;
-}
 
 function HourChart({night}:{night:Night}) {
   const hours = Object.entries(night.hours).sort(([a],[b]) => (+a+21)%24 - (+b+21)%24);
@@ -171,7 +155,7 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
     {status==='busy'?'SumUp-Belege werden geladen …':status==='failed'?'Belege erneut laden':'Snacks & Cocktails auswerten'}</button>;
   return <section className={s.shell} aria-label="Jazzkeller Hall of Fame">
     <div className={s.stage}>
-      <header><div><span>JAZZKELLER · TOP 5</span><h2>Hall of Fame</h2><p>{monthLabel(data.month)} · {nights.length} {nights.length===1?'Abend':'Abende'}</p></div><Trophy/></header>
+      <header><div><span>JAZZKELLER · TOP 5</span><h2>Hall of Fame</h2><p>{monthLabel(data.month)} · {nights.length} {nights.length===1?'Abend':'Abende'}</p></div><Image className={s.trophy} src="/jkos-pokal.webp" width={432} height={432} alt="" unoptimized /></header>
       {selected && <>
         <div role="group" aria-label="Rangliste nach" className={s.tabs}>
           {(Object.keys(metrics) as Metric[]).map(k=><button type="button" key={k} aria-pressed={metric===k} onClick={()=>{setMetric(k);setChosen('');}}>{metrics[k]}</button>)}

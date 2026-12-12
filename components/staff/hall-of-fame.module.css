@@ -18,7 +18,7 @@
 .stage p { font-size:13px; color:#48584c; margin:8px 0 0; }
 .stage header p { margin:0; font-size:14px; }
 .stage .note { color:#586052; margin-top:14px; font-size:12px; }
-.trophy { width:clamp(66px,23cqw,122px); filter:drop-shadow(0 5px 5px #80500e40); flex-shrink:0; }
+.trophy { width:clamp(66px,23cqw,116px); height:auto; flex-shrink:0; }
 .tabs { display:grid; grid-template-columns:1fr 1fr 2fr; padding:4px; background:#eaddc9; border-radius:24px; }
 .tabs button { min-height:40px; border-radius:22px; font-size:clamp(12px,3.55cqw,15px); font-weight:700; color:#474b40; }
 .tabs button[aria-pressed=true] { background:#fffef9; color:var(--ink); box-shadow:0 1px 5px #64441b20; }

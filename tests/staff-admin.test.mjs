@@ -238,3 +238,73 @@ test('multiple events share one service evening without duplicating SumUp',async
   const result=eveningDashboard(events,ticket,bar,Date.parse('2026-12-05T23:00:00+01:00'));
   assert.equal(result.ticketTotal,19400);assert.equal(result.combinedCents,24400);assert.equal(result.barWithIncludedCents,11000);
 });
+
+import { buildHall, rank, series } from '../lib/staff/admin/hall.ts';
+import { measureSale } from '../lib/staff/admin/hall-sales.ts';
+
+function exampleHall() {
+  const ticket = summarizeTickets([order()],'2026-12',valuation);
+  const event = {...ticket.nights[0],ticketCents:9000,feeCents:200,addonCents:1500};
+  ticket.nights = [event,{...event,id:'second',ticketCents:10700,feeCents:0,addonCents:0}];
+  const payment = {id:'p',type:'PAYMENT',status:'SUCCESSFUL',currency:'EUR',amount:119,timestamp:'2026-12-06T01:55:00Z'};
+  const bar = summarizeSumUp([payment,payment],'2026-12');
+  return {month:'2026-12',asOf:Date.parse('2026-12-06T02:00:00Z'),ticket,bar};
+}
+test('Hall groups same-night events once, includes fees and extras and splits VAT by source',()=>{
+  const data=exampleHall();
+  assert.equal(buildHall({...data,asOf:data.asOf-1}).nights.length,0);
+  const {nights}=buildHall(data);
+  assert.equal(nights.length,1);
+  const n=nights[0];
+  assert.equal(n.gross,33300);assert.equal(n.netTickets,20000);assert.equal(n.netBar,10000);
+  assert.equal(n.net,30000);assert.equal(n.margin,null);assert.equal(n.guests,4);
+  assert.equal(n.hours['02'],11900);assert.equal(n.spend,2975);
+  assert.deepEqual(series(nights,data.month,data.asOf),[0,0,0,0,33300]);
+  assert.equal(buildHall(data,{[n.date]:{band:'10',team:'5,50',other:'0'}}).nights[0].margin,28450);
+  assert.equal(buildHall(data,{[n.date]:{band:'10',team:'5,50'}}).nights[0].margin,null);
+});
+test('Hall omits uncertain nights and running nights, missing sources and unknown guest averages',()=>{
+  const data=exampleHall();
+  assert.equal(buildHall({...data,bar:null}).nights.length,0);
+  data.ticket.nights[0].unknownGuests=true;
+  assert.equal(buildHall(data).nights[0].spend,null);
+  data.ticket.nights[0].uncertain=true;
+  data.bar.nights['2026-12-04']=5000;
+  data.bar.nights['2026-12-06']=99900;
+  assert.deepEqual(buildHall(data).missing,['2026-12-04','2026-12-05']);
+  assert.equal(buildHall(data).nights.length,0);
+});
+test('Hall ranks independently by net, gross and contribution with deterministic ties',()=>{
+  const rows=[{date:'02',gross:10700,net:10000,margin:null},{date:'01',gross:11000,net:9244,margin:-10},{date:'03',gross:11000,net:9244,margin:0}];
+  assert.deepEqual(rank(rows,'gross').map(n=>n.date),['01','03','02']);
+  assert.equal(rank(rows,'net')[0].date,'02');
+  assert.deepEqual(rank(rows,'margin').map(n=>n.date),['03','01']);
+});
+test('Hall product awards count each line once and do not treat custom amounts as cocktails',()=>{
+  const item=(name,quantity,value)=>({quantity,categories:[{name}],price:{total_gross_amount_final:value}});
+  const receipt={currency:{code:'EUR',scale:2},items:[item('Bar Snacks',2,3000),item('Cocktails',2,2400),
+    item('Mocktails',1,900),{...item('Cocktails',1,400),type:'CUSTOM'}]};
+  assert.deepEqual(measureSale(receipt),{snacks:3000,portions:2,drinks:3300,cocktails:3,other:400});
+  assert.throws(()=>measureSale({...receipt,items:[{quantity:1}]}));
+});
+
+test('Hall refund is attributed to the payment hour and displayed once even after month end',()=>{
+  const {payment,refund,detail}=sumupRefund();
+  const result=summarizeSumUp([payment,refund,refund],'2026-10',[detail]);
+  assert.deepEqual(Object.values(result.hours['2026-10-31']),[4000]);
+});
+
+import { crewCard } from '../lib/staff/admin/crew-card.ts';
+test('Crew PNG awards use quantities and allow only non-financial team fields',()=>{
+  const nights=[
+    {date:'2026-12-01',name:'Jam Session',guests:34,net:250001,gross:290003,margin:145456},
+    {date:'2026-12-04',name:'Club Night 35 €',guests:59,band:'secret'},
+  ];
+  const sales={'2026-12-01':{portions:7,snacks:4000,cocktails:40},'2026-12-04':{portions:10,snacks:3500,cocktails:12}};
+  const card=crewCard(nights,sales);
+  assert.deepEqual(card.awards.map(n=>[n.kind,n.count,n.date]),[['cocktails',40,'2026-12-01'],['portions',10,'2026-12-04'],['guests',59,'2026-12-04']]);
+  assert.doesNotMatch(JSON.stringify(card),/€|secret|145456|250001|290003|4000|3500/);
+  assert.deepEqual(crewCard(nights,undefined,true).awards.map(n=>n.count),[59,34]);
+  assert.equal(crewCard(nights,{}).mode,'guests');
+  assert.equal(crewCard([],undefined),null);
+});

@@ -10,6 +10,7 @@ registerHooks({resolve(specifier, context, next) {
     '@/lib/staff/session': `export const hasSession=async()=>globalThis.adminTest.team`,
     '@/lib/staff/admin/dashboard-data': `export const readAdminEvening=async()=>{globalThis.adminTest.reads++;return {privateAmount:123}}; export const readAdminHistory=readAdminEvening;`,
     '@/lib/staff/admin/pricing-radar': `export const readPricingRadar=async()=>{globalThis.adminTest.reads++;return {candidates:[]}}`,
+    '@/lib/staff/admin/hall-sales': `export const readHallSales=async()=>{globalThis.adminTest.reads++;return {}}`,
     '@/lib/staff/admin/data': `export const readAdminSummary=async()=>{globalThis.adminTest.reads++;return {privateAmount:123}}`,
   };
   if(specifier in modules) return {url:'data:text/javascript,'+encodeURIComponent(modules[specifier]),shortCircuit:true};
@@ -78,4 +79,16 @@ test('Pricing Radar requires admin authorization before and after the provider r
  res=await radar.GET();assert.equal(res.status,401);assert.equal(state.reads,1);assert.deepEqual(await res.json(),{});
  state.expireAfterRead=false;state.reads=0;
  res=await radar.GET();assert.equal(res.status,200);assert.equal(state.reads,1);
+});
+
+test('Hall receipt mix checks admin permission twice and rejects out-of-range months',async()=>{
+ const route=await import('../app/api/staff/admin/hall/route.ts');
+ const get=month=>route.GET(new Request('https://staff.jazzkeller.com/api/staff/admin/hall?month='+month));
+ state.admin=false;state.reads=0;
+ const denied=await get('2026-06');
+ assert.equal(denied.status,401);assert.match(denied.headers.get('cache-control'),/private, no-store/);
+ state.admin=true;assert.equal((await get('2099-12')).status,400);assert.equal(state.reads,0);
+ state.expireAfterRead=true;
+ const revoked=await get('2026-06');assert.equal(revoked.status,401);assert.deepEqual(await revoked.json(),{});
+ state.expireAfterRead=false;assert.equal((await get('2026-06')).status,200);
 });

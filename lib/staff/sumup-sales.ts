@@ -22,7 +22,7 @@ function paymentReference(reference: string): string {
   return /^urn:sumup:charge:([^:;\s]+)(?:;\d+)?$/.exec(reference)?.[1] ?? reference;
 }
 
-async function request(url: string, token: string, body?: object, deadline = Infinity) {
+export async function request(url: string, token: string, body?: object, deadline = Infinity) {
   if (Date.now() >= deadline) throw new Error("SumUp request budget exhausted");
   const response = await fetch(url, {
     method: body ? "POST" : "GET",
@@ -80,8 +80,13 @@ function saleDetail(merchant: string, token: string, id: string, deadline: numbe
 }
 
 export async function readSales(merchant: string, token: string, since: number, now: number, deadline = Date.now() + 240_000): Promise<ItemSale[]> {
+  return readSalesWindow(merchant, token, since, now, deadline, id => saleDetail(merchant, token, id, deadline));
+}
+
+export async function readSalesWindow<T>(merchant: string, token: string, since: number, now: number,
+  deadline: number, load: (id: string, closed: number) => Promise<T>): Promise<T[]> {
   const base = api + encodeURIComponent(merchant) + "/sales";
-  const sales: ItemSale[] = [];
+  const sales: T[] = [];
   const seen = new Set<string>();
   const cursors = new Set<string>();
   let cursor: string | undefined;
@@ -102,15 +107,15 @@ export async function readSales(merchant: string, token: string, since: number, 
       windowStartDay: new Date(since).toISOString().slice(0, 10),
     });
     let reachedStart = false;
-    const ids: string[] = [];
+    const ids: {id:string; closed:number}[] = [];
     for (const row of page.items as SearchRow[]) {
       const closed = Date.parse(row?.closed_at);
       if (typeof row?.id !== "string" || !row.id || !Number.isFinite(closed)) throw new Error("Invalid SumUp sale row");
       if (closed < since) { reachedStart = true; continue; }
-      if (!seen.has(row.id)) { seen.add(row.id); ids.push(row.id); }
+      if (closed <= now && !seen.has(row.id)) { seen.add(row.id); ids.push({id:row.id, closed}); }
     }
     for (let i = 0; i < ids.length; i += 8) {
-      sales.push(...await Promise.all(ids.slice(i, i + 8).map(id => saleDetail(merchant, token, id, deadline))));
+      sales.push(...await Promise.all(ids.slice(i, i + 8).map(row => load(row.id, row.closed))));
     }
     if (reachedStart) break;
     cursor = page.pagination_token;

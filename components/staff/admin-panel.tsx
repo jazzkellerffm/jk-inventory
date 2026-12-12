@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LockKeyhole } from 'lucide-react';
 import { Masthead } from './masthead';
 import { TicketLoader } from './ticket-loader';
+import { HallOfFame } from './hall-of-fame';
 import { AdminDashboard } from './admin-dashboard';
 import { AdminMonthView, type AdminMode } from './admin-month-view';
 import type { AdminSummary } from '@/lib/staff/admin/data';
@@ -116,6 +117,7 @@ export function AdminPanel() {
         <button type="button" aria-label="Vorheriger Monat" disabled={month <= '2026-06' || busy} onClick={() => move(-1)}><ChevronLeft aria-hidden="true" /></button>
         <button type="button" aria-label="Nächster Monat" disabled={month >= currentMonth() || busy} onClick={() => move(1)}><ChevronRight aria-hidden="true" /></button>
       </div></div>
+      {data?.month === month && <HallOfFame key={month} data={data} onExpired={clear} />}
       <div className="service-switch admin-switch" role="group" aria-label="Berechnungsbasis">
         <button type="button" aria-pressed={mode === 'payments'} onClick={() => setMode('payments')}>Zahlungen</button>
         <button type="button" aria-pressed={mode === 'events'} onClick={() => setMode('events')}>Veranstaltungen</button>

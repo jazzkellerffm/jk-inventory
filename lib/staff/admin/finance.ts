@@ -12,7 +12,7 @@ export type Valuation = { drinkCents: number; bottles: Record<string, number>;
   // Explicit baseline per event; never infer a historic price from today's catalogue.
   clubPerGuest: Record<string, number> };
 export type IncludedValue = { label: string; quantity: number; unitCents: number };
-export type NightFinance = { id: string; name: string; date: string; ticketCents: number;
+export type NightFinance = { unknownGuests?: boolean; id: string; name: string; date: string; ticketCents: number;
   feeCents: number; addonCents: number; guests: number; includedCents: number | null;
   includedDrinkCount: number; knownIncludedCents: number; unvaluedSupplies: { label: string; quantity: number }[];
   includedItems: IncludedValue[];
@@ -102,6 +102,7 @@ export function summarizeTickets(orders: FinanceOrder[], month: string, valuatio
       const value = line.value * line.quantity;
       night.ticketCents += value;
       const guests = packageSize(line.description) * line.quantity;
+      if (!guests && line.quantity > 0) night.unknownGuests = true;
       night.guests += guests;
       const drinkCount = includedDrinks(line.description) * line.quantity;
       let drinks = drinkCount * valuation.drinkCents;
@@ -155,6 +156,15 @@ export function summarizeSumUp(rows: SumUpFinanceRow[], month: string, details: 
   let payments = 0, refunds = 0;
   const paymentIssues = ledger.issues;
   const nights: Record<string, number> = {};
+  const hours: Record<string, Record<string, number>> = {};
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' });
+  function allocate(time: string, value: number) {
+    const at = Date.parse(time), date = serviceDate(at);
+    if (!date.startsWith(month)) return;
+    const hour = clock.format(at);
+    const buckets = hours[date] ??= {};
+    buckets[hour] = (buckets[hour] ?? 0) + value;
+  }
   const seen = new Set<string>();
   for (const row of ledger.rows) {
     if (['FAILED', 'PENDING', 'CANCELLED'].includes(row.status)) continue;
@@ -169,6 +179,7 @@ export function summarizeSumUp(rows: SumUpFinanceRow[], month: string, details: 
     if (row.type === 'PAYMENT') {
       if (row.amount < 0) throw new Error('Negative SumUp payment');
       if (selected) payments += amount;
+      allocate(row.timestamp, amount);
       const date = serviceDate(Date.parse(row.timestamp));
       if (date.startsWith(month)) nights[date] = (nights[date] ?? 0) + amount;
       // Event allocations of refunds require their original payment reference.
@@ -177,10 +188,11 @@ export function summarizeSumUp(rows: SumUpFinanceRow[], month: string, details: 
       }
     } else if (row.type === 'REFUND' || row.type === 'CHARGE_BACK') {
       if (selected) refunds += amount;
+      if (row.originalPaymentAt) allocate(row.originalPaymentAt, -amount);
       const date = serviceDate(Date.parse(row.originalPaymentAt ?? row.timestamp));
       if (date.startsWith(month)) nights[date] = row.originalPaymentAt ? (nights[date] ?? 0) - amount : NaN;
     } else throw new Error('Unknown SumUp type');
   }
   return { payments, refunds, paymentIssues, netPayments: paymentIssues ? null : payments - refunds,
-    nights: Object.fromEntries(Object.entries(nights).map(([date, value]) => [date, Number.isFinite(value) ? value : null])) };
+    hours, nights: Object.fromEntries(Object.entries(nights).map(([date, value]) => [date, Number.isFinite(value) ? value : null])) };
 }

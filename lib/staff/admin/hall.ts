@@ -49,18 +49,19 @@ export function buildHall(data: AdminSummary, costs: Record<string, Costs> = {})
     const sum = (field: 'ticketCents'|'feeCents'|'addonCents'|'guests') => events.reduce((s,n) => s + n[field], 0);
     const tickets = sum('ticketCents'), fees = sum('feeCents'), addons = sum('addonCents');
     const guests = events.some(n => n.unknownGuests) ? null : sum('guests') || null;
-    const gross = tickets + fees + addons + bar;
+    const ticketGross = tickets + fees + addons;
+    const gross = ticketGross + bar;
     const { band, team, other } = costs[date] ?? {};
     // JKOS allocation: per source and service night, rounded to whole cents.
     const netBar = Math.round(bar * 100 / 119);
-    const netTickets = Math.round((tickets + fees + addons) * 100 / 107);
+    const netTickets = Math.round(ticketGross * 100 / 107);
     const net = netBar + netTickets;
     const amounts = [band, team, other].map(euroInput);
     const margin = amounts.every(x => x !== null) ? net - amounts.reduce((s,x) => s + x,0) : null;
     const name = events.map(e => e.name).join(' · ');
     const formats = new Set(events.map(e => formatOf(date, e.name)));
     return [{ date, name, format: formats.size > 1 ? 'Mehrere Formate' : formatOf(date,name),
-      tickets, fees, addons, guests, gross, net, netBar, netTickets, margin, bar, hours: data.bar?.hours?.[date] ?? {},
+      tickets, fees, addons, ticketGross, guests, gross, net, netBar, netTickets, margin, bar, hours: data.bar?.hours?.[date] ?? {},
       perGuest: guests ? Math.round(gross / guests) : null, spend: guests ? Math.round(bar / guests) : null }];
   }).sort((a,b) => a.date.localeCompare(b.date));
   return { nights, missing: [...missing].sort(), issues: !!(data.ticket?.eventIssues || data.bar?.paymentIssues),
@@ -68,7 +69,7 @@ export function buildHall(data: AdminSummary, costs: Record<string, Costs> = {})
 }
 export type Night = ReturnType<typeof buildHall>['nights'][number];
 
-export function rank(nights: Night[], metric: Metric | 'bar' | 'spend' | 'guests') {
+export function rank(nights: Night[], metric: Metric | 'bar' | 'spend' | 'guests' | 'ticketGross') {
   return nights.filter(n => n[metric] !== null).sort((a,b) => b[metric]! - a[metric]! || a.date.localeCompare(b.date));
 }
 

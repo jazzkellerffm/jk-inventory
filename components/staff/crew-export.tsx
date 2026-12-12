@@ -60,10 +60,10 @@ export function CrewExport({nights,sales,load,status}:{nights:Night[];sales?:Sal
         <button type="button" aria-pressed={guests} onClick={()=>setGuests(true)}>Full House</button>
       </div>
       <small>{guests?'Die drei stärksten Abende nach gebuchten Gästen.':'Cocktails & Mocktails aus SumUp und Included Drinks, Snack-Portionen aus SumUp sowie gebuchte Gäste. Gewertet wird die höchste Stückzahl pro Abend.'}</small>
-      {!ready && <button type="button" className={s.action} disabled={status==='busy'} onClick={load}>
-        {status==='busy'?'Belege werden geladen …':status==='failed'?'Belege erneut laden':'Crew Awards erstellen'}</button>}
-      {status==='failed' && !guests && <small>Belege nicht verfügbar. Full House funktioniert ohne Artikelabfrage.</small>}
-      {ready && !guests && sales && nights.some(n=>combinedCocktails(sales[n.date])===null) && <small>Cocktailwertung noch nicht vollständig. <button className={s.action} type="button" disabled={status==='busy'} onClick={load}>{status==='busy'?'Lädt …':'Erneut laden'}</button></small>}
+      {!ready && <button type="button" className={s.textAction} disabled={status==='busy'} aria-busy={status==='busy'} onClick={load}>
+        {status==='busy'?'Wird erstellt …':status==='failed'?'Erneut erstellen':'Crew Awards erstellen'}</button>}
+      {status==='failed' && !guests && <small>Artikeldaten nicht verfügbar. Full House ist weiterhin verfügbar.</small>}
+      {ready && !guests && sales && nights.some(n=>combinedCocktails(sales[n.date])===null) && <small>Cocktailwertung noch nicht vollständig. <button className={s.textAction} type="button" disabled={status==='busy'} aria-busy={status==='busy'} onClick={load}>{status==='busy'?'Lädt …':'Erneut laden'}</button></small>}
       {ready && !guests && card?.mode==='guests' && <small>Keine vollständige Artikelwertung möglich. Hier ist die Gästeübersicht.</small>}
       {ready && (card?<Preview key={JSON.stringify(card)} card={card}/>:<small>Keine auswertbaren Zahlen für die Karte.</small>)}
     </>}

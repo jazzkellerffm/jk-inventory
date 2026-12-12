@@ -1,7 +1,7 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { ChevronDown, ChevronRight, Martini, Users, Utensils, Wine, Coins } from 'lucide-react';
+import { ChevronDown, ChevronRight, Martini, Users, Utensils, Wine, Coins, Ticket } from 'lucide-react';
 import type { AdminSummary } from '@/lib/staff/admin/data';
 import { buildHall, rank, series, combinedCocktails, cocktailLeader, type Night, type SalesMix } from '@/lib/staff/admin/hall';
 import { historyMonth } from '@/lib/staff/admin/history-window';
@@ -95,7 +95,7 @@ function Trend({data,nights,expired}:{data:AdminSummary;nights:Night[];expired:(
     </svg>
     <div className={s.row}><small>01.</small><small>15.</small><small>31.</small></div>
     {lines.map(([m,v],i)=><div key={m} className={s.row}><span><i style={{background:colors[i]}}/>{monthLabel(m)} · bis {v.length}.</span><b>{euro(v.at(-1))}</b></div>)}
-    {months.some(m=>!prev[m]) && <button type="button" className={s.action} disabled={busy} onClick={load}>{busy?'Lädt …':failure?'Vergleich erneut laden':months.length>1?'Vormonat und Vorjahr laden':'Vormonat laden'}</button>}
+    {months.some(m=>!prev[m]) && <button type="button" className={s.textAction} disabled={busy} aria-busy={busy} onClick={load}>{busy?'Lädt …':failure?'Vergleich erneut laden':months.length>1?'Vormonat und Vorjahr laden':'Vormonat laden'}</button>}
     {failure && <small>Mindestens ein Vergleichsmonat ist nicht verfügbar.</small>}
   </details>;
 }
@@ -140,18 +140,19 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
     {title:'Snack King',label:'Portionen · Umsatz',icon:Utensils,winner:receiptLeader('portions'),show:(n:Night)=>sales?.[n.date]?.portions+' × · '+euro(sales?.[n.date]?.snacks)},
     {title:'King of Cocktails',label:'SumUp + Included Drinks',icon:Martini,winner:cocktailLeader(nights,sales),show:(n:Night)=>combinedCocktails(sales?.[n.date])+' ×'},
     {title:'Full House',label:'Gebuchte Gäste',icon:Users,winner:rank(nights,'guests')[0],show:(n:Night)=>String(n.guests)},
+    {title:'Box Office',label:'Ticket Tailor gesamt',icon:Ticket,winner:rank(nights,'ticketGross')[0],show:(n:Night)=>euro(n.ticketGross)},
   ];
   const mix=sales?.[selected?.date];
   const podium=ranked.slice(0,3);
   const rows=selected && [
     ['Ticketpakete',selected.tickets],['Buchungsgebühren',selected.fees],['Vorbestellungen & Extras',selected.addons],
-    ['Ticket Tailor gesamt',selected.gross-selected.bar],['SumUp gesamt',selected.bar],['Gesamt brutto',selected.gross],
+    ['Ticket Tailor gesamt',selected.ticketGross],['SumUp gesamt',selected.bar],['Gesamt brutto',selected.gross],
     ['Ticket Tailor netto · 7 %',selected.netTickets],['SumUp netto · 19 %',selected.netBar],['Gesamt netto',selected.net],
     ['Brutto pro Gast',selected.perGuest],['SumUp pro Gast',selected.spend]
   ] as const;
   const cocktailIncomplete = !!sales && nights.some(n=>combinedCocktails(sales?.[n.date])===null);
-  const receiptButton = (!sales || cocktailIncomplete) && <button className={s.action} type="button" disabled={status==='busy'} onClick={loadSales}>
-    {status==='busy'?'SumUp-Belege werden geladen …':status==='failed'||cocktailIncomplete?'Belege erneut laden':'Snacks & Cocktails auswerten'}</button>;
+  const receiptButton = (label:string) => (!sales || cocktailIncomplete) && <button className={s.textAction} type="button" disabled={status==='busy'} aria-busy={status==='busy'} onClick={loadSales}>
+    {status==='busy'?'Wird ausgewertet …':status==='failed'||cocktailIncomplete?'Erneut auswerten':label}</button>;
   return <section className={s.shell} aria-label="Jazzkeller Hall of Fame">
     <div className={s.stage}>
       <header><div><span>JAZZKELLER · TOP 5</span><h2>Hall of Fame</h2><p>{monthLabel(data.month)} · {nights.length} {nights.length===1?'Abend':'Abende'}</p></div><Image className={s.trophy} src="/jkos-pokal.webp" width={432} height={432} alt="" unoptimized /></header>
@@ -185,7 +186,7 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
         <small>Inklusivleistungen stecken bereits im Ticketpreis. Pro Gast zählt die gebuchte Personenzahl laut Ticket Tailor.</small>
         <HourChart night={selected}/>
         <details className={s.group}><summary>Artikel &amp; Cocktails <ChevronDown size={18}/></summary>
-          {receiptButton}
+          {receiptButton('Artikeldaten laden')}
           {mix ? <><div className={s.row}>Erkannte Getränke <b>{euro(mix.drinks)}</b></div>
             <div className={s.row}>Bar Snacks <b>{euro(mix.snacks)}</b></div>
             <div className={s.row}>Sonstige Artikel <b>{euro(mix.other)}</b></div>
@@ -197,16 +198,16 @@ export function HallOfFame({data,onExpired}:{data:AdminSummary;onExpired:()=>voi
         </details>
       </details>
       <details className={s.group}><summary>Monthly Awards <ChevronDown size={18}/></summary>
-        <div className={s.awards}>
+        <div className={s.awards} aria-busy={status==='busy'}>
           {awards.map(({title,label,icon:Icon,winner,show})=><button type="button" key={title} disabled={!winner} onClick={()=>winner && choose(winner.date)}>
             <Icon size={20}/><b>{title}</b><small>{label}</small>
-            <strong>{winner?show(winner):(title==='Snack King'||title==='King of Cocktails')&&!sales?'Belege laden':title==='King of Cocktails'&&cocktailIncomplete?'Daten offen':'–'}</strong>
+            <strong>{winner?show(winner):'–'}</strong>
             {winner && <small>{date(winner.date)} · {winner.name}</small>}
           </button>)}
         </div>
-        {receiptButton}
-        {sales && nights.some(n=>!sales[n.date]) && <small>Belege unvollständig. Snack- und Cocktailwertung bleiben offen.</small>}
-        {cocktailIncomplete && <small>Cocktailwertung noch offen: SumUp oder Included Drinks sind nicht vollständig abgeglichen.</small>}
+        {receiptButton('Snacks & Cocktails auswerten')}
+        {status==='failed' && <small role="status">Artikeldaten derzeit nicht verfügbar.</small>}
+        {sales && nights.some(n=>!sales[n.date]) ? <small>Artikeldaten unvollständig. Snack- und Cocktailwertung bleiben offen.</small> : cocktailIncomplete && <small>Cocktailwertung noch offen: SumUp oder Included Drinks sind nicht vollständig abgeglichen.</small>}
         <small>Jeweils höchster bekannter Wert. Cocktails &amp; Mocktails aus SumUp und bestellten Included Drinks, keine gebuchten Ansprüche. Bei Gleichstand steht das frühere Datum vorn.</small>
       </details>
       <CrewExport nights={nights} sales={sales} load={loadSales} status={status}/>

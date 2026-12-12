@@ -63,10 +63,14 @@
 .row i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
 .group .action { background:var(--ink); color:#fffefa; font-weight:700; padding:12px 16px; border-radius:24px; margin:10px 0 4px; font-size:14px; }
 .group .action:disabled { opacity:.7; }
+.shell .textAction { display:inline-flex; align-items:center; min-height:44px; padding:8px 0; margin:4px 0 0; border:0; border-radius:0; background:transparent; color:var(--ink); font:700 14px/1.35 var(--font-poly),sans-serif; text-align:left; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px; }
+.shell .textAction:disabled { opacity:.7; text-decoration:none; }
+.shell .textAction:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 .awards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .awards button { padding:14px 12px; border-radius:16px; display:flex; flex-direction:column; text-align:left; background:#f3e1df; overflow-wrap:anywhere; }
 .awards button:nth-child(2) { background:#f3e9d2; }
-.awards button:nth-child(5) { background:#dfede6; grid-column:1/-1; }
+.awards button:nth-child(5) { background:#dfede6; }
+.awards button:nth-child(6) { background:#e1e8eb; }
 .awards button:nth-child(3) { background:#f8dfcf; }
 .awards button:nth-child(4) { background:#e9e5ee; }
 .awards button svg { width:18px; height:18px; stroke-width:1.75; }
@@ -87,7 +91,6 @@
 .line { width:100%; max-height:240px; overflow:visible; }
 @container (min-width:620px) {
   .awards { grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .awards button:nth-child(5) { grid-column:span 2; }
   .tabs { max-width:440px; }
   .medal .name { max-width:90%; }
 }

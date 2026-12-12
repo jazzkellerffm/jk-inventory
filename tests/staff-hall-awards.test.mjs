@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {isIncludedCocktail,readIncludedCocktailNights,readIncludedCocktailRange} from '../lib/staff/included-bestsellers.ts';
-import {combinedCocktails,cocktailLeader} from '../lib/staff/admin/hall.ts';
+import {buildHall,rank,combinedCocktails,cocktailLeader} from '../lib/staff/admin/hall.ts';
 import {measureSale} from '../lib/staff/admin/hall-sales.ts';
 import {crewCard} from '../lib/staff/admin/crew-card.ts';
 
@@ -56,4 +56,19 @@ test('unavailable source withholds cocktail award without suppressing valid snac
  assert.deepEqual(crewCard(nights,sales).awards.map(a=>a.kind),['portions','guests']);
  assert.equal(combinedCocktails(mix(5,0)),5);
  assert.equal(combinedCocktails(mix(5,2,{cocktailsComplete:false})),null);
+});
+
+test('Box Office ranks event ticket value including booking fees and extras, never SumUp or extra Included value',()=>{
+ const night=(date,ticketCents,feeCents,addonCents)=>({id:date,date,name:date,guests:40,ticketCents,feeCents,addonCents,includedCents:30000,uncertain:false});
+ const data={month:'2026-12',asOf:Date.parse('2026-12-12T12:00Z'),ticket:{eventIssues:0,nights:[
+  night('2026-12-02',180000,15000,5000),
+  night('2026-12-05',190000,5000,0),
+  night('2026-12-06',185000,10000,5000),
+  {...night('2026-12-09',300000,0,0),uncertain:true},
+ ]},bar:{paymentIssues:0,nights:{'2026-12-02':40000,'2026-12-05':170000,'2026-12-06':50000,'2026-12-09':10000}}};
+ const {nights}=buildHall(data);
+ assert.equal(rank(nights,'ticketGross')[0].date,'2026-12-02');
+ assert.equal(rank(nights,'ticketGross')[0].ticketGross,200000);
+ assert.equal(rank(nights,'gross')[0].date,'2026-12-05');
+ assert.equal(nights.some(n=>n.date==='2026-12-09'),false);
 });

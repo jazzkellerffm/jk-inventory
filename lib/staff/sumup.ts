@@ -4,6 +4,7 @@ import { serviceDate, serviceStart } from "./service-day";
 import { prepWeight } from "./bar-workload";
 import { readSales, type ItemSale } from "./sumup-sales";
 import type { BarFeed, Payment, ReceiptItem, BestsellerFeed } from "./types";
+import { addCocktail, isCocktailCategory, sortedCocktails, sumupCocktail, type CocktailCount } from "./cocktail-products";
 
 const minute = 60_000;
 const api = "https://api.sumup.com";
@@ -90,7 +91,7 @@ async function receiptItems(merchant: string, payment: Payment, token: string, d
 
 type ItemPayment = Payment & { transactionCode?: string; saleId?: string; itemsComplete?: boolean };
 
-async function history(merchant: string, token: string, since: number, now: number) {
+async function history(merchant: string, token: string, since: number, now: number, deadline = Infinity) {
   const path = `/v2.1/merchants/${encodeURIComponent(merchant)}/transactions/history`;
   const query = new URLSearchParams({
     oldest_time: new Date(since).toISOString(), newest_time: new Date(now).toISOString(),
@@ -102,7 +103,7 @@ async function history(merchant: string, token: string, since: number, now: numb
   while (cursor) {
     if (seen.has(cursor) || seen.size >= 30) throw new Error("Incomplete SumUp history");
     seen.add(cursor);
-    const page = await read(path + "?" + cursor, token);
+    const page = await read(path + "?" + cursor, token, deadline);
     if (!Array.isArray(page?.items)) throw new Error("Invalid SumUp history");
     for (const row of page.items as Transaction[]) {
       const id = row.transaction_id || row.id || row.transaction_code;
@@ -173,13 +174,13 @@ export function readBarFeed(merchant: string, token: string) {
 
 // A transaction summary is display text, not a list with reliable quantities.
 // Match actual sale lines by the provider's payment reference; never by amount/name/time.
-async function attachSaleItems(merchant: string, token: string, payments: ItemPayment[], now: number, budgetMs = 240_000) {
+async function attachSaleItems(merchant: string, token: string, payments: ItemPayment[], now: number, budgetMs = 240_000, preloadedSales?:ItemSale[]) {
   const deadline = Date.now() + budgetMs;
   if (!payments.length) return;
-  let sales: ItemSale[] = [];
+  let sales: ItemSale[] = preloadedSales ?? [];
   try {
     const since = Math.min(...payments.map(payment => Date.parse(payment.at)));
-    sales = await readSales(merchant, token, since, now, deadline);
+    if(!preloadedSales)sales = await readSales(merchant, token, since, now, deadline);
   } catch (error) {
     console.warn("SumUp sale items unavailable", error instanceof Error && /^SumUp HTTP \d{3}$/.test(error.message)
       ? error.message : "request failed");
@@ -215,7 +216,50 @@ function countable(item: ReceiptItem) {
   return !item.nonProduct && item.quantity !== null && !generic.test(item.name);
 }
 
+// One transaction-backed cocktail pipeline for bestseller, live counter and monthly awards.
+async function collectCocktailPayments(merchant:string,token:string,start:number,end:number,deadline:number,preloadedSales?:ItemSale[]){
+  const unique=new Map<string,ItemPayment>();
+  for(let from=start;from<end;from+=7*86400000){
+    for(const payment of await history(merchant,token,from,Math.min(end,from+7*86400000),deadline))unique.set(payment.id,payment);
+  }
+  const payments=[...unique.values()].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  await attachSaleItems(merchant,token,payments,end,Math.max(0,deadline-Date.now()),preloadedSales);
+  const totals=new Map<string,CocktailCount>(),seen=new Set<string>();
+  const nights:Record<string,number|null>={};
+  let incomplete=0,excluded=0;
+  for(const payment of payments){
+    if(payment.saleId&&seen.has(payment.saleId))continue;
+    if(payment.saleId)seen.add(payment.saleId);
+    const date=serviceDate(Date.parse(payment.at));
+    if(!Object.hasOwn(nights,date))nights[date]=0;
+    const fail=()=>{incomplete++;nights[date]=null;};
+    const catalog=payment.items.filter(item=>item.catalogItem===true&&!generic.test(item.name));
+    if(payment.items.length&&catalog.length<payment.items.length)excluded++;
+    if(!payment.items.length){if(generic.test(payment.summary??""))excluded++;else fail();continue;}
+    const cocktails=catalog.filter(item=>isCocktailCategory(item.categories));
+    if(!payment.itemsComplete||catalog.some(item=>!item.categories?.length)||
+      cocktails.some(item=>!countable(item)||!Number.isSafeInteger(item.quantity)||item.quantity!<=0)){fail();continue;}
+    let count=0;
+    for(const item of cocktails){
+      const product=sumupCocktail(item.name);
+      addCocktail(totals,product,item.quantity!);
+      count+=item.quantity!*product.multiplier;
+    }
+    if(nights[date]!==null)nights[date]+=count;
+  }
+  const products=sortedCocktails(totals.values());
+  return {products,nights,incomplete,excluded,totalQuantity:products.reduce((a,b)=>a+b.quantity,0)};
+}
+export async function readSumupCocktailNights(merchant:string,token:string,start:number,end:number,deadline=Date.now()+240000,preloadedSales?:ItemSale[]){
+  return (await collectCocktailPayments(merchant,token,start,end,deadline,preloadedSales)).nights;
+}
+
 async function rankSales(merchant:string,token:string,start:number,now:number,category: "all" | "cocktails" = "all"):Promise<BestsellerFeed> {
+  if(category==="cocktails"){
+    const result=await collectCocktailPayments(merchant,token,start,now,Date.now()+240000);
+    // Keep ALL mapped cocktail products until the combined ranking has merged both sources.
+    return {products:result.incomplete?[]:result.products,totalQuantity:result.incomplete?undefined:result.totalQuantity,incomplete:result.incomplete,excluded:result.excluded,asOf:new Date(now).toISOString()};
+  }
   const payments = await history(merchant,token,start,now);
   await attachSaleItems(merchant, token, payments, now);
   const totals = new Map<string,{name:string;quantity:number}>();
@@ -227,8 +271,7 @@ async function rankSales(merchant:string,token:string,start:number,now:number,ca
     if (payment.saleId) countedSales.add(payment.saleId);
     // Free payments remain revenue, but are not individual catalogue products.
     const catalogItems = payment.items.filter(item => item.catalogItem === true && !generic.test(item.name));
-    const rankedItems = category === "cocktails" ? catalogItems.filter(item => item.categories?.some(name => /^(cocktails|mocktails)$/i.test(name.trim()))) : catalogItems;
-    if (category === "cocktails" && catalogItems.some(item => !item.categories?.length)) { incomplete++; continue; }
+    const rankedItems = catalogItems;
     if (payment.items.length && catalogItems.length < payment.items.length) excluded++;
     if (!payment.items.length) {
       if (generic.test(payment.summary ?? "")) excluded++;

@@ -868,3 +868,13 @@
 .pricing-radar-note button { text-decoration:underline; min-height:44px; }
 .pricing-radar-toggle:focus-visible { outline:2px solid currentColor; outline-offset:3px; border-radius:5px; }
 @media(prefers-reduced-motion:reduce){.pricing-radar-toggle>svg:last-child{transition:none;}}
+
+/* Cocktail bestseller: real glasses, same source colors as Cocktail Counter. */
+.cocktail-best-track>span { display:flex; height:100%; overflow:hidden; border-radius:inherit; }
+.cocktail-best-track>span>i:first-child { background:#d2a098; border-radius:999px 0 0 999px; }
+.cocktail-best-track>span>i:last-child { background:#a8c5b5; border-radius:999px; }
+.cocktail-best-track>span>i:only-child { border-radius:999px; }
+.cocktail-best-legend { display:flex; gap:16px; flex-wrap:wrap; margin:4px 0 8px; color:var(--muted); font-size:12px; }
+.cocktail-best-legend>span { display:inline-flex; align-items:center; gap:5px; }
+.cocktail-best-legend i { width:7px; height:7px; border-radius:50%; background:#d2a098; }
+.cocktail-best-legend>span:last-child i { background:#a8c5b5; }

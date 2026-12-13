@@ -36,7 +36,7 @@ export async function request(url: string, token: string, body?: object, deadlin
 }
 
 // Keep only the fields needed for counting. Never cache card/customer information.
-function normalizeSale(raw: RawSale, id: string): ItemSale {
+export function normalizeSale(raw: RawSale, id: string): ItemSale {
   if (raw?.id !== id || raw.state !== "CLOSED" || !Array.isArray(raw.items) || !Array.isArray(raw.payments)) {
     throw new Error("Invalid SumUp sale");
   }

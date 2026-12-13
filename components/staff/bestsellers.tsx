@@ -20,8 +20,9 @@ const dates = new Intl.DateTimeFormat("de-DE", {timeZone:"Europe/Berlin",day:"2-
 const periods: {id:BestsellerPeriod;label:string}[] = [
   {id:"evening",label:"Abend"}, {id:"week",label:"Woche"}, {id:"month",label:"Monat"},
 ];
-function demoFeed(period:BestsellerPeriod):BestsellerFeed {
+function demoFeed(period:BestsellerPeriod,category:"all"|"cocktails"="all"):BestsellerFeed {
   const factor = period === "month" ? 12 : period === "week" ? 3 : 1;
+  if(category==="cocktails")return {...sample,products:[{name:"Whiskey Sour",quantity:15,sumup:9,included:6},{name:"Classic Margarita",quantity:12,sumup:8,included:4},{name:"Espresso Martini",quantity:9,sumup:5,included:4}].map(p=>({...p,quantity:p.quantity*factor,sumup:p.sumup*factor,included:p.included*factor}))};
   return {...sample,products:sample.products.map(p=>({...p,quantity:p.quantity*factor}))};
 }
 
@@ -29,12 +30,12 @@ export function Bestsellers({example,category="all"}:{example:boolean;category?:
   const [cocktailsOpen,setCocktailsOpen]=useState(false);
   const [period,setPeriod]=useState<BestsellerPeriod>("evening");
   const [limit,setLimit]=useState(3);
-  const [feed,setFeed]=useState<BestsellerFeed|null>(example ? demoFeed("evening") : null);
+  const [feed,setFeed]=useState<BestsellerFeed|null>(example ? demoFeed("evening",category) : null);
   const [message,setMessage]=useState("");
   const [loading,setLoading]=useState(!example);
   useEffect(()=>{
     setMessage("");
-    if(example) {setFeed(demoFeed(period));return;}
+    if(example) {setFeed(demoFeed(period,category));return;}
     setFeed(null);
     const controller=new AbortController();
     let busy=false;
@@ -43,7 +44,7 @@ export function Bestsellers({example,category="all"}:{example:boolean;category?:
       busy=true;
       setLoading(true);
       try {
-        const res=await fetch("/api/staff/bestsellers?period="+period+"&category="+category,{cache:"no-store",signal:controller.signal});
+        const res=await fetch("/api/staff/bestsellers?period="+period+"&category="+(category==="cocktails"?"cocktails-combined":category),{cache:"no-store",signal:controller.signal});
         if(res.status===401){window.location.replace("/staff");return;}
         if(!res.ok) throw new Error();
         const data=await res.json();
@@ -71,25 +72,26 @@ export function Bestsellers({example,category="all"}:{example:boolean;category?:
     <div className="bestseller-controls">
       <select aria-label="Zeitraum der Bestseller" value={period} onChange={event=>{
         const next=event.target.value as BestsellerPeriod;
-        setFeed(example?demoFeed(next):null);setMessage("");setLoading(!example);setPeriod(next);
+        setFeed(example?demoFeed(next,category):null);setMessage("");setLoading(!example);setPeriod(next);
       }}>{periods.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>
       <div className="service-switch" role="group" aria-label="Anzahl Bestseller">{[3,5,10].map(n=>
         <button key={n} type="button" aria-pressed={limit===n} onClick={()=>setLimit(n)}>Top {n}</button>)}</div>
     </div>
     <p className="bestseller-period">{feed ? dates.format(bestsellerStart(Date.parse(feed.asOf),period))+" – "+dates.format(Date.parse(feed.asOf)) : "Zeitraum wird geladen"}</p>
     {!example && !feed && loading && !message && <TicketLoader label="Artikel werden geladen"/>}
-    {feed && !feed.incomplete && <ol>{feed.products.slice(0,limit).map((p,i)=><li key={p.name}>
-      <span>{i+1}</span><div><b>{p.name}</b><div className="best-track"><i style={{width:feed.products[0].quantity>0?100*p.quantity/feed.products[0].quantity+"%":"0%"}}/></div></div><strong>{p.quantity} ×</strong>
+    {feed && !feed.incomplete && <ol>{feed.products.slice(0,limit).map((p,i)=><li key={p.id??p.name}>
+      <span>{i+1}</span><div><b>{p.name}</b><div className={"best-track"+(category==="cocktails"?" cocktail-best-track":"")} aria-label={category==="cocktails"?"SumUp "+(p.sumup??0)+" · Included "+(p.included??0):undefined}>{category==="cocktails"?<span style={{width:feed.products[0].quantity>0?100*p.quantity/feed.products[0].quantity+"%":"0%"}}><i style={{width:100*(p.sumup??0)/p.quantity+"%"}}/><i style={{width:100*(p.included??0)/p.quantity+"%"}}/></span>:<i style={{width:feed.products[0].quantity>0?100*p.quantity/feed.products[0].quantity+"%":"0%"}}/>}</div></div><strong>{p.quantity} ×</strong>
     </li>)}</ol>}
-    {feed && !feed.products.length && !feed.incomplete && <p>In diesem Zeitraum noch keine zugeordneten Artikel verkauft.</p>}
+    {feed && !feed.products.length && !feed.incomplete && <p>In diesem Zeitraum noch keine zugeordneten Artikel erfasst.</p>}
     {!example && message && <small role="status" className="bestseller-sync-note">{message}{feed && " · Letzter bestätigter Stand"}</small>}
     {!!feed?.incomplete && <div className="bestseller-unavailable" role="status">
       <b>Für diesen Zeitraum fehlt eine verlässliche Artikelübersicht.</b>
       <p>{category==="cocktails" ? "Bei einzelnen Zahlungen fehlen verlässliche Produktkategorien oder Stückzahlen. Deshalb zeigen wir keine möglicherweise falsche Cocktail-Rangliste." : `Bei ${feed.incomplete} Zahlungen fehlen eindeutige Artikel oder Stückzahlen. Deshalb zeigen wir hier keine Rangliste.`}</p>
     </div>}
     {!!feed?.excluded && !feed.incomplete && <small>Freie Zahlungen ohne zugeordneten Artikel sind nicht enthalten.</small>}
-    <small>Verkaufte Stückzahl · Tageswechsel 03:00 Uhr</small>
-    {category==="all" && <div className="bestseller-cocktail-section"><button type="button" className="bestseller-cocktail-toggle" aria-expanded={cocktailsOpen} onClick={()=>setCocktailsOpen(value=>!value)}><span><Martini size={18} aria-hidden="true"/> Cocktail-Bestseller <small>Cocktails + Mocktails</small></span><ChevronDown size={20} aria-hidden="true"/></button>{cocktailsOpen && <Bestsellers example={example} category="cocktails" />}</div>}
+    {category==="cocktails"&&<div className="cocktail-best-legend"><span><i/>SumUp</span><span><i/>Included Drinks</span></div>}
+    <small>{category==="cocktails"?"Bestellte Cocktails & Mocktails":"Verkaufte Stückzahl"} · Tageswechsel 03:00 Uhr</small>
+    {category==="all" && <div className="bestseller-cocktail-section"><button type="button" className="bestseller-cocktail-toggle" aria-expanded={cocktailsOpen} onClick={()=>setCocktailsOpen(value=>!value)}><span><Martini size={18} aria-hidden="true"/> Cocktail-Bestseller <small>SumUp + Included Drinks · Cocktails &amp; Mocktails</small></span><ChevronDown size={20} aria-hidden="true"/></button>{cocktailsOpen && <Bestsellers example={example} category="cocktails" />}</div>}
     {category==="all" && <CocktailCounter example={example}/>}
   </section>;
 }
@@ -109,15 +111,12 @@ function CocktailCounter({example}:{example:boolean}){
       const date=serviceDate(Date.now());
       setCounts(previous=>previous?.date===date?previous:null);
       try{
-        const responses=await Promise.all([
-          fetch("/api/staff/bestsellers?period=evening&category=cocktails",{cache:"no-store",signal:controller.signal}),
-          fetch("/api/staff/included-bestsellers?period=evening",{cache:"no-store",signal:controller.signal})
-        ]);
-        if(responses.some(r=>r.status===401)){window.location.replace("/staff");return;}
-        if(responses.some(r=>!r.ok))throw new Error();
-        const [sumup,included]=await Promise.all(responses.map(r=>r.json()));
-        if(sumup.feed?.incomplete||included.feed?.incomplete||typeof sumup.feed?.totalQuantity!=="number"||typeof included.feed?.cocktailTotal!=="number")throw new Error();
-        if(!controller.signal.aborted){setCounts({sumup:sumup.feed.totalQuantity,included:included.feed.cocktailTotal,date});setUnavailable(false);}
+        const response=await fetch("/api/staff/bestsellers?period=evening&category=cocktails-combined",{cache:"no-store",signal:controller.signal});
+        if(response.status===401){window.location.replace("/staff");return;}
+        if(!response.ok)throw new Error();
+        const {feed}=await response.json();
+        if(feed?.incomplete||typeof feed?.sumupTotal!=="number"||typeof feed?.includedTotal!=="number"||serviceDate(Date.parse(feed.asOf))!==serviceDate(Date.now()))throw new Error();
+        if(!controller.signal.aborted){setCounts({sumup:feed.sumupTotal,included:feed.includedTotal,date:serviceDate(Date.parse(feed.asOf))});setUnavailable(false);}
       }catch{if(!controller.signal.aborted){setUnavailable(true);}}finally{busy=false;}
     }
     void refresh();

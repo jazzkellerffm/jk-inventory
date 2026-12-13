@@ -27,4 +27,4 @@ export type StaffBoard = {
   shifts: Shift[];
   scheduleError: boolean;
 };
-export type BestsellerFeed = { totalQuantity?:number; products:{name:string;quantity:number}[]; incomplete:number; excluded?:number; asOf:string };
+export type BestsellerFeed = { totalQuantity?:number; products:{id?:string;name:string;quantity:number;sumup?:number;included?:number}[]; sumupTotal?:number; includedTotal?:number; incomplete:number; excluded?:number; asOf:string };

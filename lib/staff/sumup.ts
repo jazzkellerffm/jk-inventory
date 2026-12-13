@@ -40,8 +40,13 @@ function parseItems(products: unknown): ReceiptItem[] {
     const name = typeof product?.name === "string" ? product.name.trim() : "";
     const quantity = Number(product?.quantity);
     const nonProduct = ["CUSTOM", "FEE", "DEPOSIT", "GIFT_CARD"].includes(product?.type) || generic.test(name);
-    const catalogItem = !nonProduct && (product?.type === "CATALOG" || (Array.isArray(product?.categories) && product.categories.length > 0));
-    return name ? [{ name, quantity: quantity > 0 && Number.isFinite(quantity) ? quantity : null, catalogItem, nonProduct }] : [];
+    const categories:string[]=Array.isArray(product?.categories)?product.categories.flatMap((category:unknown)=>{
+      if(typeof category==="string")return category.trim()?[category.trim()]:[];
+      if(category&&typeof category==="object"&&"name" in category&&typeof category.name==="string"&&category.name.trim())return [category.name.trim()];
+      return [];
+    }):[];
+    const catalogItem = !nonProduct && (product?.type === "CATALOG" || categories.length > 0);
+    return name ? [{ name, quantity: quantity > 0 && Number.isFinite(quantity) ? quantity : null, catalogItem, nonProduct, ...(categories.length?{categories}:{}) }] : [];
   });
 }
 
@@ -238,7 +243,7 @@ async function collectCocktailPayments(merchant:string,token:string,start:number
     if(!payment.items.length){if(generic.test(payment.summary??""))excluded++;else fail();continue;}
     const cocktails=catalog.filter(item=>isCocktailCategory(item.categories));
     if(!payment.itemsComplete||catalog.some(item=>!item.categories?.length)||
-      cocktails.some(item=>!countable(item)||!Number.isSafeInteger(item.quantity)||item.quantity!<=0)){fail();continue;}
+      cocktails.some(item=>!countable(item)||item.quantity===null||!Number.isSafeInteger(item.quantity)||item.quantity<=0)){fail();continue;}
     let count=0;
     for(const item of cocktails){
       const product=sumupCocktail(item.name);
@@ -305,7 +310,7 @@ export function readBestsellers(merchant: string, token: string, period: Bestsel
   if (rankings.size >= 12) rankings.delete(rankings.keys().next().value!);
   const entry = { until: Infinity, data };
   rankings.set(key, entry);
-  data.then(() => { entry.until = Date.now() + (period === "evening" ? minute : 5 * minute); })
+  data.then(result => { entry.until = Date.now() + (category==="cocktails"&&result.incomplete?12000:period === "evening" ? minute : 5 * minute); })
     .catch(() => { if (rankings.get(key) === entry) rankings.delete(key); });
   return data;
 }

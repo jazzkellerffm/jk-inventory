@@ -36,9 +36,12 @@ alias("2 x Classic Margarita","margarita",2);
 alias("Classics - Margarita Classic","margarita");
 alias("Pina Margarita","pina-margarita");
 alias("Whisky Sour","whiskey-sour");
+alias("Whiskey Sour Zweier-Set","whiskey-sour",2);
 // Distinct SumUp recipes must not inherit the standard recipe's ID.
 for(const [id,name] of [["new-york-whiskey-sour","New York Whiskey Sour"],["canadian-whiskey-sour","Canadian Whiskey Sour"],["mexican-espresso-martini","Mexican Espresso Martini"]]){
-  byName.set(key(name),{id:"sumup:"+id,name,multiplier:1});
+  const product={id:"sumup:"+id,name,multiplier:1};
+  byName.set(key(name),product);
+  byName.set(key("Classics - "+name),product);
 }
 export function sumupCocktail(name:string):CocktailProduct {
   return byName.get(key(name))??{id:"sumup:"+key(name),name:name.trim(),multiplier:1};

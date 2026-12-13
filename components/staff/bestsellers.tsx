@@ -42,6 +42,7 @@ export function Bestsellers({example,category="all"}:{example:boolean;category?:
     async function refresh(){
       if(busy || document.hidden) return;
       busy=true;
+      if(category==="cocktails")setFeed(previous=>previous&&bestsellerStart(Date.parse(previous.asOf),period)===bestsellerStart(Date.now(),period)?previous:null);
       setLoading(true);
       try {
         const res=await fetch("/api/staff/bestsellers?period="+period+"&category="+(category==="cocktails"?"cocktails-combined":category),{cache:"no-store",signal:controller.signal});

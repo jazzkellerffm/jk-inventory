@@ -38,12 +38,13 @@ export async function readHallSales(month: string) {
   const from = start(month), end = Math.min(serviceStart(Date.now()), start(historyMonth(month,1)));
   if (end <= from) return {};
   const included = privateMemo('hall-included-v2:' + month + ':' + end, process.env.INCLUDED_DRINKS_SUPABASE_URL + ':' + process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY, 300000, () => readIncludedCocktailNights(from,end)).catch(()=>null);
-  const paid = privateMemo('hall-sales-v3:' + month + ':' + end, merchant + token, 1800000, async () => {
-    const deadline = Date.now() + 260000;
+  const deadline=Date.now()+270000;
+  const paid = privateMemo('hall-sales-v4:' + month + ':' + end, merchant + token, 1800000, async () => {
+    const scanDeadline=Math.min(deadline,Date.now()+235000);
     const normalized:ItemSale[]=[];
-    const sales = await readSalesWindow(merchant, token, from, end - 1, deadline, async (id, closed) => {
+    const sales = await readSalesWindow(merchant, token, from, end - 1, scanDeadline, async (id, closed) => {
       const row = await request('https://api.sumup.com/v1.0/merchants/' + encodeURIComponent(merchant) +
-        '/sales/' + encodeURIComponent(id), token, undefined, deadline) as Sale;
+        '/sales/' + encodeURIComponent(id), token, undefined, scanDeadline) as Sale;
       if (row.id !== id) throw Error('Receipt mismatch');
       try{normalized.push(normalizeSale(row,id));}catch{/* shared transaction reader can recover matching receipts */}
       return { date: serviceDate(closed), mix: measureSale(row) };
@@ -54,16 +55,16 @@ export async function readHallSales(month: string) {
       for (const k of ['snacks','portions','cocktails','drinks','other'] as const) entry[k] += mix[k];
       entry.cocktailsComplete = entry.cocktailsComplete && mix.cocktailsComplete;
     }
-    // Reuse already fetched sales; no second monthly receipt scan. Same transaction-backed
-    // count, deduplication, category rules and service day as the live Cocktail Counter.
-    const counts=await readSumupCocktailNights(merchant,token,from,end,deadline,normalized).catch(()=>null);
-    for(const [date,mix] of Object.entries(dates)){
-      const count=counts?.[date];
-      mix.cocktailsComplete=typeof count==='number';
-      if(typeof count==='number')mix.cocktails=count;
-    }
-    return dates;
+    return {dates,normalized};
   });
-  const [dates,inc]=await Promise.all([paid,included]);
-  return Object.fromEntries(Object.entries(dates).map(([date,mix])=>[date,{...mix,includedCocktails:inc===null?null:inc[date]??0}]));
+  const [{dates,normalized},inc]=await Promise.all([paid,included]);
+  // The expense of fetching receipts is cached separately. Retry incomplete
+  // cocktail reconciliation without rescanning all receipts.
+  const counts=await privateMemo('hall-cocktails-v1:'+month+':'+end,merchant+token,60000,
+    ()=>readSumupCocktailNights(merchant,token,from,end,deadline,normalized)).catch(()=>null);
+  return Object.fromEntries(Object.entries(dates).map(([date,mix])=>{
+    const count=counts?.[date];
+    return [date,{...mix,cocktails:typeof count==='number'?count:mix.cocktails,
+      cocktailsComplete:typeof count==='number',includedCocktails:inc===null?null:inc[date]??0}];
+  }));
 }

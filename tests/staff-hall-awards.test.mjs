@@ -72,3 +72,22 @@ test('Box Office ranks event ticket value including booking fees and extras, nev
  assert.equal(rank(nights,'gross')[0].date,'2026-12-05');
  assert.equal(nights.some(n=>n.date==='2026-12-09'),false);
 });
+
+
+test('confirmed product aliases are exact, double offers count twice, and distinct recipes stay separate',async()=>{
+ const {sumupCocktail,includedCocktail,mergeCocktails}=await import('../lib/staff/cocktail-products.ts');
+ assert.equal(sumupCocktail('2 x Margarita Classic').multiplier,2);
+ assert.equal(sumupCocktail('2 × Margarita Classic').id,includedCocktail('margarita','Classic Margarita').id);
+ assert.equal(sumupCocktail('Classics – Whiskey Sour').id,includedCocktail('whiskey-sour','Whiskey Sour').id);
+ assert.notEqual(sumupCocktail('New York Whiskey Sour').id,sumupCocktail('Whiskey Sour').id);
+ assert.notEqual(sumupCocktail('Mexican Espresso Martini').id,sumupCocktail('Espresso Martini').id);
+ assert.notEqual(sumupCocktail('Canadian Whiskey Sour').id,sumupCocktail('Whiskey Sour').id);
+ assert.equal(sumupCocktail('2 x Mystery Cocktail').multiplier,1);
+ assert.equal(includedCocktail('new-unknown','Espresso Martini'),undefined);
+ const result=measureSale({id:'margarita-offer',currency:{code:'EUR',scale:2},items:[
+  {type:'CATALOG',name:'2 x Margarita Classic',quantity:3,categories:[{name:'Cocktails'}],price:{total_gross_amount_final:6000}},
+ ]});
+ assert.equal(result.cocktails,6);
+ assert.equal(result.drinks,6000,'no duplicate revenue');
+ assert.deepEqual(mergeCocktails([{id:'margarita',name:'Classic Margarita',quantity:6}],[{id:'margarita',name:'Classic Margarita',quantity:2}]),[{id:'margarita',name:'Classic Margarita',quantity:8,sumup:6,included:2}]);
+});

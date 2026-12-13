@@ -429,3 +429,63 @@ test('Booked snack guests count valid package sizes, combine events and reject a
   assert.equal(guests.get('2026-12-09'), 6);
   assert.equal(guests.get('2026-12-10'), null);
 });
+
+
+test('combined cocktail ranking expands glasses, preserves distinct recipes, merges before Top 10 and shares Counter totals', async t => {
+  const {readCombinedCocktails}=await import('../lib/staff/combined-cocktails.ts');
+  const {readSumupCocktailNights,readCocktailRange}=await import('../lib/staff/sumup.ts');
+  const {normalizeSale}=await import('../lib/staff/sumup-sales.ts');
+  const cocktail=(name,quantity)=>line(name,quantity,{categories:[{name:'Cocktails'}]});
+  const raw=sale('combined-2026',['a','b'],[
+    cocktail('2 × Margarita Classic',3),cocktail('Classic Margarita',1),
+    cocktail('Classics – Whiskey Sour',2),cocktail('New York Whiskey Sour',4),
+    cocktail('Espresso Martini',1),cocktail('Mexican Espresso Martini',3),
+    cocktail('Paloma',2),...Array.from({length:10},(_,i)=>cocktail('Independent Cocktail '+i,3))
+  ]);
+  const calls=mockApi(t,{payments:[payment('a'),payment('b')],sales:[raw]});
+  const baseFetch=globalThis.fetch;
+  const oldUrl=process.env.INCLUDED_DRINKS_SUPABASE_URL,oldKey=process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY;
+  process.env.INCLUDED_DRINKS_SUPABASE_URL='https://example.invalid';
+  process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY='test';
+  t.after(()=>{if(oldUrl===undefined)delete process.env.INCLUDED_DRINKS_SUPABASE_URL;else process.env.INCLUDED_DRINKS_SUPABASE_URL=oldUrl;if(oldKey===undefined)delete process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY;else process.env.INCLUDED_DRINKS_PUBLISHABLE_KEY=oldKey;});
+  t.mock.method(globalThis,'fetch',async(input,init)=>{
+    const url=new URL(String(input));
+    if(url.pathname!=='/rest/v1/orders')return baseFetch(input,init);
+    assert.ok(url.searchParams.getAll('created_at').includes('lt.'+new Date(now).toISOString()));
+    return Response.json([{id:'inc-a',status:'served',items:[
+      {drinkId:'paloma',drinkName:'Paloma',quantity:9},
+      {drinkId:'whiskey-sour',drinkName:'Whiskey Sour',quantity:2},
+      {drinkId:'espresso-martini',drinkName:'Espresso Martini',quantity:2},
+      {drinkId:'margarita',drinkName:'Classic Margarita',quantity:1},
+      {drinkId:'birra-moretti',drinkName:'Birra Moretti',quantity:12}
+    ]}]);
+  });
+  const feed=await readCombinedCocktails('combined-ranking','test','evening');
+  assert.equal(feed.incomplete,0);
+  assert.equal(feed.sumupTotal,49);
+  assert.equal(feed.includedTotal,14);
+  assert.equal(feed.totalQuantity,63);
+  assert.equal(feed.products.length,10);
+  assert.deepEqual(feed.products[0],{id:'paloma',name:'Paloma',quantity:11,sumup:2,included:9});
+  assert.equal(feed.products[1].quantity,8);
+  assert.equal(feed.products.find(p=>p.name==='Classic Margarita').sumup,7);
+  assert.equal(feed.products.find(p=>p.name==='Whiskey Sour').quantity,4);
+  assert.equal(feed.products.find(p=>p.name==='New York Whiskey Sour').quantity,4);
+  const rawFeed=await readBestsellers('combined-ranking','test','evening','cocktails');
+  assert.equal(rawFeed.totalQuantity,49);
+  assert.equal(rawFeed.products.find(p=>p.name==='Mexican Espresso Martini').quantity,3);
+  assert.equal(rawFeed.products.find(p=>p.name==='Espresso Martini').quantity,1);
+  assert.ok(rawFeed.products.length>10);
+  assert.equal(await readCocktailRange('combined-ranking','test',serviceStart(now),now),49);
+  const searches=calls.filter(c=>c.url.pathname.endsWith('/sales/search')).length;
+  assert.deepEqual(await readSumupCocktailNights('combined-ranking','test',serviceStart(now),now,now+240000,[normalizeSale(raw,raw.id)]),{'2026-11-17':49});
+  assert.equal(calls.filter(c=>c.url.pathname.endsWith('/sales/search')).length,searches,'Hall reuses its receipt scan');
+  const all=await readBestsellers('combined-ranking','test','evening','all');
+  assert.equal(all.products.find(p=>p.name==='2 × Margarita Classic').quantity,3);
+});
+
+test('cocktail bundles count actual glasses in workload and do not inflate ordinary drinks',()=>{
+ assert.equal(prepWeight('2 x Margarita Classic',['Cocktails']),2);
+ assert.equal(prepWeight('Mexican Espresso Martini',['Cocktails']),1);
+ assert.equal(prepWeight('2 x Margarita Classic',['Bar Snacks']),0);
+});

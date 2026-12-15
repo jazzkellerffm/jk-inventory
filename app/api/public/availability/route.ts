@@ -14,7 +14,7 @@ const readCached = unstable_cache(async () => {
     pending = readPublicAvailability(key).finally(() => { pending = undefined; });
   }
   return pending;
-}, ["public-event-availability-v1"], { revalidate: 120 });
+}, ["public-event-availability-v2"], { revalidate: 120 });
 
 function unavailable() {
   return Response.json({ updatedAt: null, events: [], error: "availability-unavailable" }, {

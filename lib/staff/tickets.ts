@@ -6,7 +6,7 @@ import {ticketDay, weekDay} from "./ticket-weeks";
 import { ticketCategory, includedDrinks, packageSize, paidSupply, type Supply } from "./entitlements";
 import { bookingState, countPublicGuests, isEventSoldOut, isPublicOccurrence, isValidAdmission, publicAvailabilityRow, type AvailabilityEvent, type PublicAvailability, type PublicAvailabilityEvent } from "./public-availability";
 
-type EventRow = { id: string; name: string; status: string; unavailable?: boolean | string; unavailable_status?: string | null; start: { unix: number; date: string } };
+type EventRow = AvailabilityEvent;
 type Ticket = { id: string; event_id: string; description: string; status: string; add_on_id?: string; created_at: number };
 export type TicketNight = { soldOut?: boolean; id: string; name: string; start: number; guests: number; recent: number; drinks: number; unknown: number };
 export type NightCounts = { soldOut: number; busy: number; half: number; quiet: number; unclear: number };
@@ -48,13 +48,13 @@ export async function readPublicAvailability(key: string, now = Date.now()): Pro
   for (let offset = 0; offset < events.length; offset += 4) {
     rows.push(...await Promise.all(events.slice(offset, offset + 4).map(async event => {
       let guests: number | null = null;
-      if (bookingState(event).status === "open" && !signal.aborted) {
+      if (bookingState(event, started).status === "open" && !signal.aborted) {
         try {
           const tickets = await pages<Ticket>("issued_tickets", { event_id: event.id, status: "valid" }, auth, signal);
           guests = countPublicGuests(event.id, tickets);
         } catch { /* Unknown is safer than an invented demand level. */ }
       }
-      return publicAvailabilityRow(event, ticketDay(event.start.unix), guests);
+      return publicAvailabilityRow(event, ticketDay(event.start.unix), guests, started);
     })));
   }
   // Timestamp the beginning of the snapshot, not its final response.
@@ -137,10 +137,10 @@ async function collect(key: string, now: number, serviceDay: string): Promise<Ti
       monthlyGuests.count += guests;
       monthlyGuests.unknownPackages += unknown;
     }
-    const soldOut = isEventSoldOut(event);
+    const soldOut = isEventSoldOut(event, now);
     if (event.start.date.startsWith(serviceDay.slice(0, 7)) && event.start.date < serviceDay) {
       const night = completed.get(event.start.date) ?? { soldOut: true, guests: 0, unknown: 0 };
-      night.soldOut &&= soldOut;
+      night.soldOut &&= isEventSoldOut(event); // Historical statistics retain explicit TT labels.
       night.guests += guests;
       night.unknown += unknown;
       completed.set(event.start.date, night);

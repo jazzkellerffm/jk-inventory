@@ -460,3 +460,7 @@ Sechste Kategorie **Box Office** (Ticket Tailor gesamt, Brutto nach Veranstaltun
 ## 15.12.2026 · JKOS Public Availability
 
 Separate read-only endpoint `GET /api/public/availability` for JKOS Public. See [Public API contract, cache, failure behavior, and handover](JKOS-Public-Availability-API.md). Ticket Tailor remains the authoritative source; no extra provider integration, API key copy, or Public repository changes. Staff authentication, ticket pricing, quotas, bar-monitor and UI remain unchanged. The shared admission filter and explicit Sold Out test are reused without changing their meaning.
+
+### 15.12.2026 · Automatische Sold-Out-Erkennung (Public + Bar-Monitor)
+
+Beim live geprüften NYJB-Termin 17.12. (ev_9517103) waren alle gemeinsamen Paketgruppen voll, obwohl einzelne Tickettypen Restmengen anzeigten. Public Availability und Staff-Ticketliste/Showtime verwenden jetzt dieselbe konservative Bestätigung der dauerhaft erschöpften Kontingente. Keine Ableitung aus der Gästezahl, keine Holds/Warenkörbe, keine automatische Umdeutung geschlossener oder unbekannter Verkäufe. Historische Kennzahlen behalten ihre expliziten TT-Labels. API-Vertrag, Datenschutz und Cache-Fristen unverändert, kein Ticket-Tailor-Schreibzugriff. Details: [Public API](JKOS-Public-Availability-API.md).

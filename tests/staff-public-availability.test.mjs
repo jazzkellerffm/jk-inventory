@@ -91,3 +91,107 @@ test('stale cutoff and CDN TTL leave room for a 60-second Public cache',()=>{
   }
   assert.equal(publicCacheSeconds('invalid',now),null);
 });
+
+// Real 17 December stock pattern, reduced to non-personal inventory fields.
+// Individual 3/4-guest products still have stock; their shared pool is full.
+const stockType = (id, issued, remaining, group_id=null, extra={}) => ({
+  id,type:'GA',status:'on_sale',group_id,access_code:null,hide_until:null,hide_after:null,
+  quantity:remaining,quantity_total:issued+remaining,quantity_issued:issued,quantity_held:0,quantity_in_baskets:0,...extra
+});
+const fullGroups = () => ({
+  unavailable_status:null,available_status:null,tickets_available:'false',
+  tickets_available_at:null,tickets_unavailable_at:null,total_holds:0,total_issued_tickets:27,bundles:[],
+  ticket_types:[
+    stockType('c1',2,0,'club'),stockType('c2',13,0,'club'),stockType('c3',3,1,'club'),stockType('c4',0,3,'club'),
+    stockType('p2',8,0,'premium'),stockType('p3',0,3,'premium'),stockType('p4',0,3,'premium'),
+    stockType('v2',0,2,'vip'),stockType('v3',0,2,'vip'),stockType('v4',1,0,'vip'),
+  ],
+  ticket_groups:[
+    {id:'club',max_quantity:18,ticket_ids:['c1','c2','c3','c4'],bundle_ids:[]},
+    {id:'premium',max_quantity:8,ticket_ids:['p2','p3','p4'],bundle_ids:[]},
+    {id:'vip',max_quantity:1,ticket_ids:['v2','v3','v4'],bundle_ids:[]},
+  ],
+});
+const full = (extra={}) => occurrence('ev_9517103',{
+  start:{date:'2026-12-17',unix:Date.parse('2026-12-17T20:00:00Z')/1000},...fullGroups(),...extra,
+});
+const isAuto = event => isEventSoldOut(event,now/1000);
+const asPublic = (event,guests=57) => publicAvailabilityRow(event,event.start.date,guests,now/1000);
+
+test('17 December: all three shared package limits exhausted, individual type stock is not bookable', () => {
+  const event=full();
+  assert.ok(event.ticket_types.some(t=>t.quantity>0));
+  assert.equal(isAuto(event),true);
+  assert.deepEqual(asPublic(event),{eventId:'ev_9517103',date:'2026-12-17',status:'sold-out',demandLevel:10,bookable:false});
+  assert.equal(asPublic(event,null).status,'sold-out','independent of headcount');
+  assert.equal(isEventSoldOut(event),false,'historical explicit-only statistics unchanged');
+  assert.equal(asPublic(full({status:'sales_closed'})).status,'sales-closed');
+  assert.equal(asPublic(full({unavailable:true,unavailable_status:'Sales closed'})).status,'sales-closed');
+});
+test('reopened shared pool changes immediately to open demand when TT confirms bookability', () => {
+  const event=full();event.ticket_groups[0].max_quantity=19;
+  assert.equal(asPublic(event).status,'unknown','a contradictory unavailable flag is not Sold Out');
+  event.tickets_available='true';
+  assert.equal(isAuto(event),false);
+  assert.deepEqual(asPublic(event),{eventId:'ev_9517103',date:'2026-12-17',status:'nearly-sold-out',demandLevel:9,bookable:true});
+});
+test('standalone type capacity can be proven sold; zero allocated inventory is not a sold ticket', () => {
+  const event=full({ticket_types:[stockType('a',12,0)],ticket_groups:[],total_issued_tickets:12});
+  assert.equal(asPublic(event,24).status,'sold-out');
+  event.ticket_types.push(stockType('b',0,0));
+  assert.equal(asPublic(event,24).status,'unknown');
+  event.ticket_types[1]=stockType('b',0,1);
+  assert.equal(asPublic(event,24).status,'unknown');
+});
+test('temporary holds, baskets, not-started/ended windows, unlisted types and incomplete inventory never imply sold-out', () => {
+  const cases=[
+    e=>{e.total_holds=1}, e=>{e.ticket_types[0].quantity_held=1}, e=>{e.ticket_types[0].quantity_in_baskets=1},
+    e=>{e.tickets_available_at=now/1000+3600}, e=>{e.tickets_unavailable_at=now/1000-1},
+    e=>{e.tickets_available_at='2026-12-16T12:00:00+01:00'}, e=>{e.tickets_available_at='2026-12-15 09:00:00'},
+    e=>{delete e.tickets_available_at}, e=>{e.ticket_types[0].hide_until={unix:now/1000+3600}},
+    e=>{e.ticket_types[0].hide_after=now/1000-1}, e=>{e.ticket_types[0].status='off_sale'},
+    e=>{e.ticket_types[0].access_code='secret'}, e=>{e.ticket_types[0].type='reserved_seating'},
+    e=>{e.ticket_groups[0].ticket_ids.pop()}, e=>{e.ticket_groups[0].ticket_ids.push('missing')},
+    e=>{e.ticket_groups[0].max_quantity=null},e=>{e.ticket_groups[0].max_quantity=0},
+    e=>{e.ticket_groups[0].bundle_ids.push('bundle')}, e=>{e.bundles.push({id:'bundle'})},
+    e=>{e.total_issued_tickets=26},e=>{delete e.total_issued_tickets},e=>{e.ticket_types[0].quantity_total=999},
+    e=>{e.ticket_types[0].quantity_issued='2'},e=>{e.ticket_types.push(e.ticket_types[0])},e=>{delete e.ticket_types},
+    e=>{e.unavailable_status='Some technical issue'},e=>{e.available_status='Coming soon'},
+    e=>{e.hidden='true'},e=>{e.start.unix=now/1000-1},
+  ];
+  for (const [i,change] of cases.entries()) {
+    const event=full();change(event);
+    assert.deepEqual(bookingState(event,now/1000),{status:'unknown',bookable:false},'case '+i);
+  }
+  const event=full({tickets_available_at:{unix:now/1000-1},tickets_unavailable_at:'2026-12-17T19:00:00Z'});
+  assert.equal(isAuto(event),true,'known open time window is supported');
+  const ongoing=full({start:{date:'2026-12-15',unix:now/1000-1},end:{unix:now/1000+3600}});
+  assert.equal(isAuto(ongoing),true,'Staff Showtime keeps its inferred badge during ongoing show if open window is confirmed');
+});
+test('public snapshot and Staff ticket feed share the proof; re-opening clears both on next refresh',async t=>{
+  const {readTicketFeed}=await import('../lib/staff/tickets.ts');
+  const {showtime}=await import('../lib/staff/showtime.ts');
+  let clock=now,event=full(),issuedReads=0;
+  t.mock.method(Date,'now',()=>clock);
+  const rows=[...Array(2).fill(1),...Array(13).fill(2),...Array(3).fill(3),...Array(8).fill(2),4].map((n,i)=>({
+    id:'it_'+i,event_id:event.id,description:n+' Guests',status:'valid',created_at:now/1000-30,
+  }));
+  t.mock.method(globalThis,'fetch',async input=>{
+    const u=new URL(input);
+    if(u.pathname==='/v1/events')return page([event]);
+    if(u.pathname==='/v1/issued_tickets'){issuedReads++;return page(rows);}
+    if(u.pathname==='/v2/orders')return page([]);
+    throw new Error('Unexpected request');
+  });
+  const first=await readPublicAvailability('public-and-staff-test',clock);
+  assert.equal(first.events[0].status,'sold-out');
+  assert.equal(issuedReads,0,'public sold-out projection uses existing inventory metadata only');
+  let feed=await readTicketFeed('public-and-staff-test');
+  assert.equal(feed.nights[0].guests,57);assert.equal(feed.nights[0].soldOut,true);
+  assert.equal(showtime(feed.nights,clock).percent,100);
+  event.ticket_groups[0].max_quantity++;event.tickets_available='true';clock+=61_000;
+  const second=await readPublicAvailability('public-and-staff-test',clock);
+  assert.equal(second.events[0].status,'nearly-sold-out');
+  feed=await readTicketFeed('public-and-staff-test');
+  assert.equal(feed.nights[0].soldOut,false);assert.equal(showtime(feed.nights,clock).percent,95);
+});

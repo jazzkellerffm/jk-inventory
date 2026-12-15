@@ -21,7 +21,7 @@ export function measureSale(sale: Sale) {
     const product = item.type !== 'CUSTOM' && !generic && (item.type === 'CATALOG' || categories.length>0);
     const cocktail = product && isCocktailCategory(categories);
     if(product && (!categories.length || !item.name?.trim())) result.cocktailsComplete=false;
-    if(cocktail) result.cocktails += item.quantity*sumupCocktail(item.name).multiplier;
+    if(cocktail && item.name?.trim()) result.cocktails += item.quantity*sumupCocktail(item.name).multiplier;
     if (item.type === 'CUSTOM') result.other += value;
     else if (categories.includes('bar snacks')) { result.snacks += value; result.portions += item.quantity; }
     else if (cocktail || categories.some(c => /^(drinks|getränke|soft drinks|softdrinks|bier|beer|biere|wein|weine|wine|spirituosen|spirits|schaumwein|kaffee|coffee|longdrinks|wasser|aperitif|champagner)$/.test(c))) {

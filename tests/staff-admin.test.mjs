@@ -281,11 +281,13 @@ test('Hall ranks independently by net, gross and contribution with deterministic
   assert.deepEqual(rank(rows,'margin').map(n=>n.date),['03','01']);
 });
 test('Hall product awards count each line once and do not treat custom amounts as cocktails',()=>{
-  const item=(name,quantity,value)=>({quantity,categories:[{name}],price:{total_gross_amount_final:value}});
+  const item=(name,quantity,value)=>({name:name==='Cocktails'?'Espresso Martini':name==='Mocktails'?'Purple No Rain':'Hummus',quantity,categories:[{name}],price:{total_gross_amount_final:value}});
   const receipt={currency:{code:'EUR',scale:2},items:[item('Bar Snacks',2,3000),item('Cocktails',2,2400),
     item('Mocktails',1,900),{...item('Cocktails',1,400),type:'CUSTOM'}]};
-  assert.deepEqual(measureSale(receipt),{snacks:3000,portions:2,drinks:3300,cocktails:3,other:400});
+  assert.deepEqual(measureSale(receipt),{snacks:3000,portions:2,drinks:3300,cocktails:3,other:400,cocktailsComplete:true});
   assert.throws(()=>measureSale({...receipt,items:[{quantity:1}]}));
+  const unnamed=measureSale({...receipt,items:[{...item('Cocktails',2,2400),name:undefined}]});
+  assert.equal(unnamed.cocktailsComplete,false);assert.equal(unnamed.cocktails,0);assert.equal(unnamed.drinks,2400);
 });
 
 test('Hall refund is attributed to the payment hour and displayed once even after month end',()=>{
@@ -300,7 +302,7 @@ test('Crew PNG awards use quantities and allow only non-financial team fields',(
     {date:'2026-12-01',name:'Jam Session',guests:34,net:250001,gross:290003,margin:145456},
     {date:'2026-12-04',name:'Club Night 35 €',guests:59,band:'secret'},
   ];
-  const sales={'2026-12-01':{portions:7,snacks:4000,cocktails:40},'2026-12-04':{portions:10,snacks:3500,cocktails:12}};
+  const sales={'2026-12-01':{portions:7,snacks:4000,cocktails:40,includedCocktails:0,cocktailsComplete:true},'2026-12-04':{portions:10,snacks:3500,cocktails:12,includedCocktails:0,cocktailsComplete:true}};
   const card=crewCard(nights,sales);
   assert.deepEqual(card.awards.map(n=>[n.kind,n.count,n.date]),[['cocktails',40,'2026-12-01'],['portions',10,'2026-12-04'],['guests',59,'2026-12-04']]);
   assert.doesNotMatch(JSON.stringify(card),/€|secret|145456|250001|290003|4000|3500/);

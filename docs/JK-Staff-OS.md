@@ -456,3 +456,7 @@ Sechste Kategorie **Box Office** (Ticket Tailor gesamt, Brutto nach Veranstaltun
 ## Update 13. Dezember 2026 · Gemeinsame Cocktail-Produktlogik
 
 [JKOS · Cocktail Product Mapping](JKOS-Cocktail-Product-Mapping.md) ist die zentrale Übergabe für Staff OS und Venue Analytics. Cocktail-Bestseller kombiniert jetzt SumUp + Included Drinks vor Top-Auswahl, der Counter nutzt denselben Datenstand; Hall of Fame, King of Cocktails, letzte Verkaufsnacht und Crew-PNG verwenden den gemeinsamen Master und den transaktionsbasierten SumUp-Zähler. Ein bestätigtes Doppelangebot zählt zwei Gläser, eigenständige Cocktails bleiben separat. Allgemeine Bestseller, Ticket-/Barwerte und Zahlungen unverändert. Bar-Arbeitspegel berücksichtigt explizite Angebotsmultiplikatoren. Keine stillschweigende Zusammenführung unbekannter Varianten. Tests erweitert; Live-Geräteprüfung und externe Chat-Workflow-Übernahme separat.
+
+## 15.12.2026 · JKOS Public Availability
+
+Separate read-only endpoint `GET /api/public/availability` for JKOS Public. See [Public API contract, cache, failure behavior, and handover](JKOS-Public-Availability-API.md). Ticket Tailor remains the authoritative source; no extra provider integration, API key copy, or Public repository changes. Staff authentication, ticket pricing, quotas, bar-monitor and UI remain unchanged. The shared admission filter and explicit Sold Out test are reused without changing their meaning.

@@ -4,6 +4,7 @@ import { purchasedTickets, purchaseTime, purchaseWindow, summarizePurchases, typ
 import { serviceDate, serviceStart } from "./service-day";
 import {ticketDay, weekDay} from "./ticket-weeks";
 import { ticketCategory, includedDrinks, packageSize, paidSupply, type Supply } from "./entitlements";
+import { bookingState, countPublicGuests, isEventSoldOut, isPublicOccurrence, isValidAdmission, publicAvailabilityRow, type AvailabilityEvent, type PublicAvailability, type PublicAvailabilityEvent } from "./public-availability";
 
 type EventRow = { id: string; name: string; status: string; unavailable?: boolean | string; unavailable_status?: string | null; start: { unix: number; date: string } };
 type Ticket = { id: string; event_id: string; description: string; status: string; add_on_id?: string; created_at: number };
@@ -32,6 +33,34 @@ async function pages<T extends { id: string }>(resource: "events" | "issued_tick
   }
 }
 
+// Public-only projection: reuse TT pagination and package logic without loading orders,
+// service plans, booking alerts, or the private monthly feed. No raw ticket data is returned.
+export async function readPublicAvailability(key: string, now = Date.now()): Promise<PublicAvailability> {
+  const { isCancelledEvent } = await import("./battle-math");
+  const started = Math.floor(now / 1000);
+  const auth = "Basic " + Buffer.from(key + ":").toString("base64");
+  const signal = AbortSignal.timeout(22_000);
+  const events = (await pages<AvailabilityEvent>("events", { start_at_gte: String(started) }, auth, signal))
+    .filter(event => isPublicOccurrence(event, started) && !isCancelledEvent(event))
+    .sort((a, b) => a.start.unix - b.start.unix || a.id.localeCompare(b.id));
+  const rows: PublicAvailabilityEvent[] = [];
+  // Bound TT concurrency and keep slow or incomplete guest reads local to the affected event.
+  for (let offset = 0; offset < events.length; offset += 4) {
+    rows.push(...await Promise.all(events.slice(offset, offset + 4).map(async event => {
+      let guests: number | null = null;
+      if (bookingState(event).status === "open" && !signal.aborted) {
+        try {
+          const tickets = await pages<Ticket>("issued_tickets", { event_id: event.id, status: "valid" }, auth, signal);
+          guests = countPublicGuests(event.id, tickets);
+        } catch { /* Unknown is safer than an invented demand level. */ }
+      }
+      return publicAvailabilityRow(event, ticketDay(event.start.unix), guests);
+    })));
+  }
+  // Timestamp the beginning of the snapshot, not its final response.
+  return { updatedAt: new Date(now).toISOString(), events: rows };
+}
+
 // Only needed when the snack comparison is open. Keep this independent of live ticket polling.
 export async function readBookedGuestsByDate(key: string, from: string, through: string) {
   const { partitionPerformanceEvents } = await import("./battle-math");
@@ -49,7 +78,7 @@ export async function readBookedGuestsByDate(key: string, from: string, through:
       if (counts.get(date) === null) return;
       let guests = counts.get(date) ?? 0;
       for (const ticket of tickets) {
-        if (ticket.event_id !== event.id || ticket.status !== "valid" || ticket.add_on_id) continue;
+        if (!isValidAdmission(ticket, event.id)) continue;
         const size = packageSize(ticket.description ?? "");
         if (!size) {
           counts.set(date, null);
@@ -96,7 +125,7 @@ async function collect(key: string, now: number, serviceDay: string): Promise<Ti
     const tickets = await pages<Ticket>("issued_tickets",{event_id:event.id,status:"valid"},auth);
     let guests = 0, recent = 0, drinks = 0, unknown = 0;
     for (const ticket of tickets) {
-      if (ticket.event_id !== event.id || ticket.status !== "valid" || ticket.add_on_id) continue;
+      if (!isValidAdmission(ticket, event.id)) continue;
       if (event.start.date.startsWith(month)) monthlyCategories[ticketCategory(ticket.description ?? "")]++;
       const size = packageSize(ticket.description ?? "");
       drinks += includedDrinks(ticket.description ?? "");
@@ -108,8 +137,7 @@ async function collect(key: string, now: number, serviceDay: string): Promise<Ti
       monthlyGuests.count += guests;
       monthlyGuests.unknownPackages += unknown;
     }
-    const soldOut = (event.unavailable === true || event.unavailable === "true")
-      && ["sold out", "fully booked"].includes(event.unavailable_status?.trim().toLowerCase() ?? "");
+    const soldOut = isEventSoldOut(event);
     if (event.start.date.startsWith(serviceDay.slice(0, 7)) && event.start.date < serviceDay) {
       const night = completed.get(event.start.date) ?? { soldOut: true, guests: 0, unknown: 0 };
       night.soldOut &&= soldOut;
@@ -327,7 +355,7 @@ async function collectNightHistory(key: string, month: string, today: string): P
     await Promise.all(events.slice(i, i + 3).map(async event => {
       const tickets = await pages<Ticket>('issued_tickets', { event_id: event.id, status: 'valid' }, auth);
       const night = completed.get(event.start.date) ?? { soldOut: true, guests: 0, unknown: 0 };
-      night.soldOut &&= (event.unavailable === true || event.unavailable === 'true') && ['sold out', 'fully booked'].includes(event.unavailable_status?.trim().toLowerCase() ?? '');
+      night.soldOut &&= isEventSoldOut(event);
       for (const ticket of tickets) {
         if (ticket.event_id !== event.id || ticket.status !== 'valid' || ticket.add_on_id) continue;
         monthlyCategories[ticketCategory(ticket.description ?? '')]++;

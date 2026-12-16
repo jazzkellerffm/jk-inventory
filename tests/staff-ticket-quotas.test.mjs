@@ -82,20 +82,27 @@ test('Staff feed includes group advisory from existing snapshot, refreshes after
   let current=event(),clock=now*1000,eventReads=0;
   t.mock.method(Date,'now',()=>clock);
   // 23 paid packages, 54 actual booked guests, independently of remaining stock.
-  const guests=[1,...Array(8).fill(2),3,3,4,...Array(4).fill(2),4,4,...Array(4).fill(2),3];
+  const sizes={club:[1,2,3,4],premium:[2,3,4],vip:[2,3,4],plus:[2,3,4]};
+  const names={club:'Club',premium:'Premium',vip:'VIP',plus:'Club PLUS'};
+  const issued=current.ticket_types.flatMap(t=>Array.from({length:t.quantity_issued},(_,j)=>({
+    id:t.id+'-'+j,event_id:current.id,ticket_type_id:t.id,description:names[t.group_id]+' '+sizes[t.group_id][Number(t.id.slice(-1))]+' Guests',status:'valid',created_at:now-86401,
+  })));
   t.mock.method(globalThis,'fetch',async input=>{
     const u=new URL(input);
     if(u.pathname==='/v1/events'){eventReads++;return Response.json({data:[current],links:{next:null}});}
-    if(u.pathname==='/v1/issued_tickets')return Response.json({data:guests.map((n,i)=>({id:'it_'+i,event_id:current.id,description:n+' Guests',status:'valid',created_at:now-86401})),links:{next:null}});
+    if(u.pathname==='/v1/issued_tickets')return Response.json({data:issued,links:{next:null}});
     if(u.pathname==='/v2/orders')return Response.json({data:[],links:{next:null}});
     throw new Error('Unexpected request');
   });
   let feed=await readTicketFeed('quota-test');
   assert.equal(feed.nights[0].guests,54);assert.equal(feed.nights[0].quota.label,'Nur Premium');assert.equal(eventReads,1);
+  assert.deepEqual(feed.nights[0].quota.groups[0].mix.packages,[{size:1,count:1},{size:2,count:8},{size:3,count:2},{size:4,count:1}]);
+  assert.equal(feed.nights[0].packageMix.reduce((sum,c)=>sum+c.guests,0),54);
+  assert.equal(feed.nights[0].packageMix.reduce((sum,c)=>sum+c.tickets,0),23);
   const publicFeed=await readPublicAvailability('quota-test',clock);
   assert.equal(publicFeed.events[0].status,'nearly-sold-out');assert.deepEqual(Object.keys(publicFeed.events[0]).sort(),['bookable','date','demandLevel','eventId','status']);
   current=openGroups('club','plus','premium','vip');clock+=61_000;
-  feed=await readTicketFeed('quota-test');assert.equal(feed.nights[0].quota,undefined);assert.equal(eventReads,3);
+  feed=await readTicketFeed('quota-test');assert.equal(feed.nights[0].quota,undefined);assert.equal(feed.nights[0].packageMix.length,4);assert.equal(eventReads,3);
 });
 test('existing champagne Sold out pill takes precedence; quota disclosure has keyboard-native button and event-specific Service & Door navigation',()=>{
   const ui=readFileSync(new URL('../components/staff/ticket-sales.tsx',import.meta.url),'utf8');
@@ -125,4 +132,24 @@ test('visual package segments distinguish booked, free and non-bookable capacity
   assert.deepEqual(kinds(0,0,0),[]);
   assert.deepEqual(quotaSegments({capacity:1000,booked:700,remaining:100}),[
     {kind:'booked',count:700},{kind:'free',count:100},{kind:'unavailable',count:200}]);
+});
+
+test('quota package mix uses valid admissions, exact ticket type ids and reconciles each shared group',()=>{
+ const e=event();
+ const admissions=e.ticket_types.flatMap((t,i)=>Array.from({length:t.quantity_issued},(_,j)=>({
+  id:t.id+'-'+j,event_id:e.id,status:'valid',ticket_type_id:t.id,
+  description:(t.group_id==='plus'?'Club PLUS':'Club')+' '+(i%4+1)+' Guests',
+ })));
+ const q=ticketQuota(e,now,[...admissions,admissions[0],
+  {...admissions[0],id:'void',status:'voided'},
+  {...admissions[0],id:'addon',add_on_id:'ao_1'},
+  {...admissions[0],id:'other',event_id:'ev_other'}]);
+ assert.deepEqual(q.groups[0].mix.packages,[{size:1,count:1},{size:2,count:8},{size:3,count:2},{size:4,count:1}]);
+ assert.equal(q.groups[3].mix.tickets,5);
+ assert.equal(q.groups[1].mix.tickets,5); // Group by exact TT type, even if descriptions have a different category.
+ const missing=ticketQuota(e,now,admissions.slice(1));
+ assert.equal(missing.groups[0].mix,undefined);
+ assert.equal(missing.groups[3].mix.tickets,5);
+ const unknown=ticketQuota(e,now,admissions.map((a,i)=>i===0?{...a,description:'unknown'}:a));
+ assert.equal(unknown.groups[0].mix.unknown,1);
 });

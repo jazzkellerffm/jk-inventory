@@ -37,3 +37,13 @@ test('rank limits to five, stable descending guest counts',()=>{
  const rows=Array.from({length:8},(_,i)=>({id:String(i),name:'Event',date:'2026-12-30',days:21,guests:35+i,recent:10,reason:'test'}));
  assert.deepEqual(rankRadar(rows).map(n=>n.guests),[42,41,40,39,38]);
 });
+
+test('radar exposes the same booked package mix across categories, excluding voids, add-ons and duplicates',()=>{
+ const rows=Array.from({length:10},(_,i)=>({id:'m'+i,event_id:'ev_test',status:'valid',description:i<4?'Club PLUS - 3 Guests':'Club - 4 Guests',created_at:now-86400}));
+ const candidate=assess(event(),[...rows,rows[0],{...rows[0],id:'void',status:'voided'},{...rows[0],id:'add',add_on_id:'ao'},{...rows[0],id:'other',event_id:'ev_other'}],today,now).candidate;
+ assert.equal(candidate.guests,36);
+ assert.deepEqual(candidate.packageMix.map(x=>[x.category,x.guests,x.packages]),[
+  ['Club',24,[{size:4,count:6}]],
+  ['Club Plus',12,[{size:3,count:4}]],
+ ]);
+});

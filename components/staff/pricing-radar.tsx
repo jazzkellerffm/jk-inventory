@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
 import { ChevronDown, TrendingUp } from 'lucide-react';
+import { PackageMixSummary } from './package-mix';
 import { TicketLoader } from './ticket-loader';
 import type { RadarFeed } from '@/lib/staff/admin/pricing-radar-math';
 
@@ -39,6 +40,7 @@ export function PricingRadar({onExpired}:{onExpired:()=>void}) {
       <div className="pricing-radar-event"><div><b>{n.name}</b><small>Noch {n.days} {n.days===1?'Tag':'Tage'}</small></div><strong>{n.guests}</strong></div>
       <div className="pricing-radar-track" aria-hidden="true"><div style={{width:Math.min(100,n.guests/60*100)+'%'}}>{n.recent!==null&&n.recent>0&&<i style={{width:Math.min(100,n.recent/n.guests*100)+'%'}}/>}</div></div>
       <p className="pricing-radar-reason">{n.reason} · {Math.round(n.guests/60*100)} % des Planungswerts</p>
+      {n.packageMix && <PackageMixSummary mix={n.packageMix}/>}
     </li>)}</ol>
     {feed.skipped>0&&<p className="pricing-radar-note" role="status">{feed.skipped} {feed.skipped===1?'Termin nicht vollständig prüfbar':'Termine nicht vollständig prüfbar'}.</p>}
     <p className="pricing-radar-note">Stand {new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'}).format(feed.asOf)}{busy?' · aktualisiert …':''}</p>

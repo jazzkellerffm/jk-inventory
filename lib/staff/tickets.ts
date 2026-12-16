@@ -8,9 +8,11 @@ import { bookingState, countPublicGuests, isEventSoldOut, isPublicOccurrence, is
 
 import { ticketQuota, type TicketQuota } from "./ticket-quotas";
 
+import { serviceTicketSummary, validBookedPackages, type CategoryPackageMix } from "./service-ticket-summary";
+
 type EventRow = AvailabilityEvent;
-type Ticket = { id: string; event_id: string; description: string; status: string; add_on_id?: string; created_at: number };
-export type TicketNight = { soldOut?: boolean; quota?: TicketQuota; id: string; name: string; start: number; guests: number; recent: number; drinks: number; unknown: number };
+type Ticket = { id: string; event_id: string; description: string; status: string; add_on_id?: string; ticket_type_id?: string; created_at: number };
+export type TicketNight = { soldOut?: boolean; quota?: TicketQuota; packageMix?: CategoryPackageMix[]; id: string; name: string; start: number; guests: number; recent: number; drinks: number; unknown: number };
 export type NightCounts = { soldOut: number; busy: number; half: number; quiet: number; unclear: number };
 export type BookingAlert = { id: string; at: number; label: string; eventId?: string; eventDate?: string; eventName?: string };
 type BookingLine = { ticket: string; eventId?: string; event?: string; date?: string };
@@ -147,7 +149,7 @@ async function collect(key: string, now: number, serviceDay: string): Promise<Ti
       night.unknown += unknown;
       completed.set(event.start.date, night);
     }
-    if (event.start.date >= start && event.start.date < end) nights.push({soldOut,quota: soldOut ? undefined : ticketQuota(event, now) ?? undefined,id:event.id,name:event.name,start:event.start.unix,guests,recent,drinks,unknown});
+    if (event.start.date >= start && event.start.date < end) nights.push({soldOut,quota: soldOut ? undefined : ticketQuota(event, now, tickets) ?? undefined,packageMix:serviceTicketSummary(validBookedPackages(event.id,tickets).map(t=>t.description??"")),id:event.id,name:event.name,start:event.start.unix,guests,recent,drinks,unknown});
   }
   let foodPreorders: number | null = 0;
   try {

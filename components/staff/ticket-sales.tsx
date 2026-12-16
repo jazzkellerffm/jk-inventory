@@ -7,6 +7,8 @@ import { ServicePlan, type ServicePlanHandle } from "./service-plan";
 import { ArrowDown, ChevronDown, CircleCheck, CircleX, ClipboardList, Ticket } from "lucide-react";
 import type { TicketFeed } from "@/lib/staff/tickets";
 import type { TicketQuota } from "@/lib/staff/ticket-quotas";
+import { PackagePills, PackageMixSummary } from "./package-mix";
+import { serviceTicketSummary, summarizePackageSizes } from "@/lib/staff/service-ticket-summary";
 import { quotaSegments } from "@/lib/staff/quota-display";
 
 import { ticketCategory, packageSize, includedDrinks } from "@/lib/staff/entitlements";
@@ -20,6 +22,14 @@ const demoHours = [
   [[10, 2], [18, 3], [20, 1]], [[12, 4], [18, 7], [20, 5]], [[16, 4], [19, 5]],
   [[11, 1], [16, 2], [18, 1], [20, 3]],
 ];
+const demoPackages = [
+  ["Club", [...Array(8).fill(2),3,3]],
+  ["Club PLUS", [2,2,2,3,3]],
+  ["Premium", [2,2,2,4,4]],
+  ["VIP", [4]],
+] as const;
+const demoBookedLabels=demoPackages.flatMap(([label,sizes])=>sizes.map(size=>label+" "+size+" Guests"));
+const demoGroupMix=(label:string)=>summarizePackageSizes(demoBookedLabels.filter(t=>t.startsWith(label+" ") && (label!=="Club"||!t.startsWith("Club PLUS"))));
 const demo: TicketFeed = {ticketActivity: {
   asOf: 1794859200,
   days: demoHours.map((sales, index) => {
@@ -34,11 +44,12 @@ const demo: TicketFeed = {ticketActivity: {
   {id:"demo-d",at:1794846900,lines:[{ticket:"Club Plus · 3 Gäste",event:"Friday Quartet",date:"2026-11-20"}]},
 ]},monthlyGuests:{count:812,unknownPackages:0},monthlyNights:{soldOut:2,busy:4,half:3,quiet:1,unclear:0},foodPreorders:2,asOf:1794859200,monthlyCategories:{Club:164,"Club Plus":83,Premium:62,VIP:8,"Worldstar VIP":2,"Weitere Tickets":0},monthlyTables:{vip:8,worldstar:2},nights:Array.from({length:4},(_,week)=>["Jazz Jam Session","New York Jazz Bar","Friday Quartet","Saturday Trio","Swingin’ Sunday"].map((name,i)=>({
   soldOut:week===0 && i===4,id:String(week*5+i),name,start:1795028400+(week*7+i)*86400,guests:[26,18,42,52,60][i],recent:[4,2,8,5,0][i],drinks:[12,6,18,24,20][i],unknown:0,
+  packageMix:week===0 && i===3 ? serviceTicketSummary(demoBookedLabels) : undefined,
   quota:week===0 && i===3 ? {label:"Nur Premium",eventRemaining:null,groups:[
-    {id:"demo-club",label:"Club",booked:10,capacity:10,remaining:0},
-    {id:"demo-plus",label:"Club PLUS",booked:5,capacity:5,remaining:0},
-    {id:"demo-premium",label:"Premium",booked:5,capacity:8,remaining:3},
-    {id:"demo-vip",label:"VIP",booked:1,capacity:1,remaining:0},
+    {id:"demo-club",label:"Club",mix:demoGroupMix("Club"),booked:10,capacity:10,remaining:0},
+    {id:"demo-plus",label:"Club PLUS",mix:demoGroupMix("Club PLUS"),booked:5,capacity:5,remaining:0},
+    {id:"demo-premium",label:"Premium",mix:demoGroupMix("Premium"),booked:5,capacity:8,remaining:3},
+    {id:"demo-vip",label:"VIP",mix:demoGroupMix("VIP"),booked:1,capacity:1,remaining:0},
   ]} : undefined,
 }))).flat()};
 
@@ -113,7 +124,7 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
     {state === "unavailable" && <p role="status">Ticket Tailor ist gerade nicht erreichbar.</p>}
     {!feed && state === "loading" ? <TicketLoader label="Ticketverkauf wird geladen"/> : nights.length ? <>
       <ul className="ticket-chart">{nights.map(n => <li key={n.id} className="ticket-night">
-        <div className="ticket-event"><b>{date.format(n.start * 1000)}{n.soldOut && <small className="sold-out-pill">Sold out</small>}{!n.soldOut && n.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>{n.quota.label}<ChevronDown size={12} aria-hidden="true"/></button>}</b><span>{n.name}</span></div>
+        <div className="ticket-event"><b>{date.format(n.start * 1000)}{n.soldOut && <small className="sold-out-pill">Sold out</small>}{!n.soldOut && n.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>{n.quota.label}<ChevronDown size={12} aria-hidden="true"/></button>}{(n.soldOut || !n.quota) && n.packageMix && state !== "unavailable" && <button type="button" className="quota-pill package-mix-toggle" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>Pakete<ChevronDown size={12} aria-hidden="true"/></button>}</b><span>{n.name}</span></div>
         <div className="ticket-track" aria-hidden="true">
           <div className="ticket-fill" style={{width:100 * n.guests / scale + "%"}}>
             <i style={{width:(n.guests ? 100 * n.recent / n.guests : 0) + "%"}}/>
@@ -122,6 +133,11 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
         <div className="ticket-figures"><strong>{n.unknown ? "≥ " : ""}{n.guests}</strong><small>{n.recent} neu</small></div>
         {n.unknown > 0 && <small className="ticket-uncertain">{n.unknown} Pakete ungeklärt</small>}
         {!n.soldOut && n.quota && state !== "unavailable" && openQuota===n.id && <QuotaDetails quota={n.quota} id={`quota-${n.id}`} onOpenService={()=>servicePlan.current?.openEvent(n.id)}/>}
+        {(n.soldOut || !n.quota) && n.packageMix && state !== "unavailable" && openQuota===n.id && <div className="quota-details" id={`quota-${n.id}`}>
+          <div className="quota-details-heading"><strong>Gebuchte Pakete</strong><small>Keine feste Tischzuweisung</small></div>
+          <PackageMixSummary mix={n.packageMix}/>
+          <button type="button" className="quota-service" onClick={()=>servicePlan.current?.openEvent(n.id)}><ClipboardList size={17} aria-hidden="true"/> Service &amp; Door öffnen <ArrowDown size={14} aria-hidden="true"/></button>
+        </div>}
       </li>)}</ul>
       <p className="ticket-legend"><i aria-hidden="true"/> Neu gebuchte Gäste in den letzten 24 Stunden</p>
     </> :
@@ -141,7 +157,7 @@ function QuotaDetails({quota,id,onOpenService}: {quota:TicketQuota; id:string; o
       const segments=quotaSegments(g);
       return <li key={g.id}>
         <div className="quota-group-line">
-          <span className="quota-group-name"><Icon size={18} strokeWidth={1.8} data-empty={g.remaining===0 || undefined} aria-hidden="true"/><span>{g.label}</span></span>
+          <div className="quota-group-identity"><span className="quota-group-name"><Icon size={18} strokeWidth={1.8} data-empty={g.remaining===0 || undefined} aria-hidden="true"/><span>{g.label}</span></span>{g.mix ? <PackagePills mix={g.mix}/> : g.booked>0 && <small className="package-mix-missing">Paketmix nicht abgleichbar</small>}</div>
           <small className="quota-group-booked" title="Gebuchte Pakete" aria-label={g.capacity===null ? g.booked+" Pakete gebucht" : g.booked+" von "+g.capacity+" Paketen gebucht"}>{g.booked}{g.capacity===null ? " gebucht" : "/"+g.capacity}</small>
           <b className="quota-group-status" data-empty={g.remaining===0 || undefined}>{g.remaining} frei</b>
         </div>

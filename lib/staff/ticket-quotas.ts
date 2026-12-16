@@ -1,6 +1,8 @@
 import { isEventSoldOut, isOpenWindow, isPublicOccurrence, type AvailabilityEvent } from './public-availability';
 
-export type QuotaGroup = { id: string; label: string; booked: number; capacity: number | null; remaining: number };
+import { summarizePackageSizes, validBookedPackages, type BookedPackageTicket, type PackageMix } from './service-ticket-summary';
+
+export type QuotaGroup = { mix?: PackageMix; id: string; label: string; booked: number; capacity: number | null; remaining: number };
 export type TicketQuota = { label: string; groups: QuotaGroup[]; eventRemaining: number | null };
 
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -20,7 +22,7 @@ function groupLabel(name: string) {
 
 // Staff-only advisory, not a room-capacity estimate or a new Sold out decision.
 // A partial or contradictory inventory snapshot must not turn into a warning.
-export function ticketQuota(event: AvailabilityEvent, now: number): TicketQuota | null {
+export function ticketQuota(event: AvailabilityEvent, now: number, tickets?: readonly BookedPackageTicket[]): TicketQuota | null {
   if (!Number.isFinite(now) || !isPublicOccurrence(event, now) || event.status !== 'published'
     || !no(event.unavailable) || !(yes(event.tickets_available) || no(event.tickets_available))
     || !empty(event.unavailable_status) || !empty(event.available_status) || isEventSoldOut(event, now)
@@ -50,6 +52,7 @@ export function ticketQuota(event: AvailabilityEvent, now: number): TicketQuota 
   }
   if (!count(issuedTotal) || issuedTotal !== event.total_issued_tickets) return null;
 
+  const admissions = tickets && validBookedPackages(event.id,tickets);
   const groups: QuotaGroup[] = [];
   const groupIds = new Set<string>(), grouped = new Set<string>();
   for (const g of event.ticket_groups) {
@@ -72,7 +75,10 @@ export function ticketQuota(event: AvailabilityEvent, now: number): TicketQuota 
     // individual alternatives if a shared cap (or event-wide cap) is lower.
     const groupRemaining = g.max_quantity === null ? stock : Math.min(stock, Math.max(0, g.max_quantity - booked));
     const remaining = eventRemaining === null ? groupRemaining : Math.min(groupRemaining, eventRemaining);
-    groups.push({ id: g.id, label: groupLabel(g.name), booked, capacity: g.max_quantity, remaining });
+    // Match the exact Ticket Tailor group by ticket type ID, not display names.
+    const groupTickets = admissions?.filter(t=>t.ticket_type_id && g.ticket_ids.includes(t.ticket_type_id));
+    const mix = groupTickets?.length === booked ? summarizePackageSizes(groupTickets.map(t=>t.description??'')) : undefined;
+    groups.push({ id: g.id, label: groupLabel(g.name), booked, capacity: g.max_quantity, remaining, ...(mix && {mix}) });
   }
   if (grouped.size !== types.size) return null;
 

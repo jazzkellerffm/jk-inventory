@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { TicketLoader } from "./ticket-loader";
 import { Performance } from "./performance";
 import { ServicePlan } from "./service-plan";
-import { Ticket } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Ticket } from "lucide-react";
 import type { TicketFeed } from "@/lib/staff/tickets";
+import type { TicketQuota } from "@/lib/staff/ticket-quotas";
 
 import { ticketCategory, packageSize, includedDrinks } from "@/lib/staff/entitlements";
 import { serviceDate } from "@/lib/staff/service-day";
@@ -32,6 +33,12 @@ const demo: TicketFeed = {ticketActivity: {
   {id:"demo-d",at:1794846900,lines:[{ticket:"Club Plus · 3 Gäste",event:"Friday Quartet",date:"2026-11-20"}]},
 ]},monthlyGuests:{count:812,unknownPackages:0},monthlyNights:{soldOut:2,busy:4,half:3,quiet:1,unclear:0},foodPreorders:2,asOf:1794859200,monthlyCategories:{Club:164,"Club Plus":83,Premium:62,VIP:8,"Worldstar VIP":2,"Weitere Tickets":0},monthlyTables:{vip:8,worldstar:2},nights:Array.from({length:4},(_,week)=>["Jazz Jam Session","New York Jazz Bar","Friday Quartet","Saturday Trio","Swingin’ Sunday"].map((name,i)=>({
   soldOut:week===0 && i===4,id:String(week*5+i),name,start:1795028400+(week*7+i)*86400,guests:[26,18,42,52,60][i],recent:[4,2,8,5,0][i],drinks:[12,6,18,24,20][i],unknown:0,
+  quota:week===0 && i===3 ? {label:"Nur Premium",eventRemaining:null,groups:[
+    {id:"demo-club",label:"Club",booked:10,capacity:10,remaining:0},
+    {id:"demo-plus",label:"Club PLUS",booked:5,capacity:5,remaining:0},
+    {id:"demo-premium",label:"Premium",booked:5,capacity:8,remaining:3},
+    {id:"demo-vip",label:"VIP",booked:1,capacity:1,remaining:0},
+  ]} : undefined,
 }))).flat()};
 
 export function useTicketFeed(example:boolean) {
@@ -87,6 +94,7 @@ export function NightDrinks({example,feed,state,refreshing,today}:Props & {today
 }
 
 export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props & {week: number; setWeek: (week: number) => void}) {
+  const [openQuota,setOpenQuota] = useState<string|null>(null);
   const asOf=feed?.asOf ?? Math.floor(Date.now()/1000);
   const start=weekDay(asOf,week*7), end=weekDay(asOf,week*7+7);
   const nights=(feed?.nights ?? []).filter(n=>ticketDay(n.start)>=start && ticketDay(n.start)<end);
@@ -98,12 +106,12 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
       <span className="staff-period">{example ? "Beispieldaten" : refreshing && feed ? "Wird aktualisiert …" : feed ? "Stand "+clock.format(feed.asOf*1000)+" Uhr" : "Vorverkauf"}</span></div>
     <h2 id="ticket-title">Gebuchte Gäste</h2>
     <div className="service-switch week-switch" role="group" aria-label="Verkaufswoche">{[0,1,2,3].map(i=>
-      <button key={i} type="button" aria-pressed={week===i} onClick={()=>setWeek(i)}>{i===0 ? "Aktuell" : "+"+i+" Wo."}</button>)}</div>
+      <button key={i} type="button" aria-pressed={week===i} onClick={()=>{setOpenQuota(null);setWeek(i);}}>{i===0 ? "Aktuell" : "+"+i+" Wo."}</button>)}</div>
     <p className="ticket-week-range">{date.format(new Date(start+"T12:00:00Z"))} – {date.format(new Date(weekDay(asOf,week*7+6)+"T12:00:00Z"))}</p>
     {state === "unavailable" && <p role="status">Ticket Tailor ist gerade nicht erreichbar.</p>}
     {!feed && state === "loading" ? <TicketLoader label="Ticketverkauf wird geladen"/> : nights.length ? <>
       <ul className="ticket-chart">{nights.map(n => <li key={n.id} className="ticket-night">
-        <div className="ticket-event"><b>{date.format(n.start * 1000)}{n.soldOut && <small className="sold-out-pill">Sold out</small>}</b><span>{n.name}</span></div>
+        <div className="ticket-event"><b>{date.format(n.start * 1000)}{n.soldOut && <small className="sold-out-pill">Sold out</small>}{!n.soldOut && n.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>{n.quota.label}<ChevronDown size={12} aria-hidden="true"/></button>}</b><span>{n.name}</span></div>
         <div className="ticket-track" aria-hidden="true">
           <div className="ticket-fill" style={{width:100 * n.guests / scale + "%"}}>
             <i style={{width:(n.guests ? 100 * n.recent / n.guests : 0) + "%"}}/>
@@ -111,6 +119,7 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
         </div>
         <div className="ticket-figures"><strong>{n.unknown ? "≥ " : ""}{n.guests}</strong><small>{n.recent} neu</small></div>
         {n.unknown > 0 && <small className="ticket-uncertain">{n.unknown} Pakete ungeklärt</small>}
+        {!n.soldOut && n.quota && state !== "unavailable" && openQuota===n.id && <QuotaDetails quota={n.quota} id={`quota-${n.id}`}/>}
       </li>)}</ul>
       <p className="ticket-legend"><i aria-hidden="true"/> Neu gebuchte Gäste in den letzten 24 Stunden</p>
     </> :
@@ -119,6 +128,18 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
   </section>
   <Performance feed={feed} example={example} state={state} refreshing={refreshing}/>
   <ServicePlan state={state} nights={feed?.nights ?? []} defaultId={upcoming[0]?.id} example={example}/></>;
+}
+
+function QuotaDetails({quota,id}: {quota:TicketQuota; id:string}) {
+  return <div className="quota-details" id={id}>
+    <div className="quota-details-heading"><strong>Kontingente</strong><small>Pakete, keine Sitzplätze</small></div>
+    {quota.eventRemaining !== null && <small>Gemeinsamer Eventrest: {quota.eventRemaining} {quota.eventRemaining===1 ? "Paket" : "Pakete"}. Gruppenreste nicht addieren.</small>}
+    <ul className="quota-groups">{quota.groups.map(g=><li key={g.id}>
+      <span>{g.label}</span><small>{g.booked}{g.capacity===null ? " gebucht" : "/"+g.capacity+" gebucht"}</small>
+      <b data-empty={g.remaining===0 || undefined}>{g.remaining===0 ? "Erschöpft" : g.remaining+" frei"}</b>
+    </li>)}</ul>
+    <a className="quota-manage" href="https://app.tickettailor.com/event" target="_blank" rel="noopener noreferrer">Ticket Tailor öffnen <ArrowUpRight size={14} aria-hidden="true"/></a>
+  </div>;
 }
 
 const concertMonth = new Intl.DateTimeFormat("de-DE", { month: "short", timeZone: "Europe/Berlin" });

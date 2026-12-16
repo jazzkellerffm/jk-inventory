@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ticketQuota } from '../lib/staff/ticket-quotas.ts';
+import { isEventSoldOut, publicAvailabilityRow } from '../lib/staff/public-availability.ts';
+import { readTicketFeed, readPublicAvailability } from '../lib/staff/tickets.ts';
+
+const now = Date.parse('2026-12-16T21:44:00Z') / 1000;
+const type = (id, group_id, quantity_issued, quantity) => ({
+  id, group_id, type:'GA', status:'on_sale', access_code:null, hide_until:null, hide_after:null,
+  min_per_order:1, max_per_order:12, quantity_issued, quantity, quantity_total:quantity_issued+quantity,
+  quantity_held:0, quantity_in_baskets:0,
+});
+// Actual December 26 stock pattern; package alternatives share a single group cap.
+function event(extra={}) {
+  const groups = [['club','Club',12,[[1,3],[8,4],[2,2],[1,2]]],
+    ['premium','Premium',8,[[4,4],[0,3],[1,2]]],['vip','VIP Table',1,[[0,2],[0,2],[1,0]]],
+    ['plus','Club PLUS',5,[[4,1],[1,4],[0,5]]]];
+  return { id:'ev_9466563', name:'New York Jazz Bar LIVE Saturday Edition', status:'published',
+    start:{date:'2026-12-26',unix:Date.parse('2026-12-26T20:30:00Z')/1000},
+    hidden:'false', private:'false', unavailable:'false', tickets_available:'true', access_code:null,
+    unavailable_status:null, available_status:null, tickets_available_at:null,tickets_unavailable_at:null,
+    bundles:[],total_holds:0,total_issued_tickets:23,max_tickets_sold_per_occurrence:null,
+    ticket_types:groups.flatMap(([id,, ,types])=>types.map(([used,free],i)=>type(id+i,id,used,free))),
+    ticket_groups:groups.map(([id,name,max_quantity,types])=>({id,name,max_quantity,
+      ticket_ids:types.map((_,i)=>id+i),bundle_ids:[],min_per_order:null,max_per_order:null})),...extra };
+}
+const quota = e=>ticketQuota(e,now);
+function openGroups(...ids) {
+  const e=event();
+  for(const g of e.ticket_groups){
+    const issued=e.ticket_types.filter(t=>t.group_id===g.id).reduce((sum,t)=>sum+t.quantity_issued,0);
+    g.max_quantity=issued+(ids.includes(g.id)?3:0);
+  }
+  return e;
+}
+
+test('26 December: 54 guests, three shared premium packages, not nine alternatives',()=>{
+  const e=event();
+  const q=quota(e);
+  assert.equal(q.label,'Nur Premium');
+  assert.deepEqual(q.groups.map(g=>[g.label,g.booked,g.capacity,g.remaining]),[
+    ['Club',12,12,0],['Premium',5,8,3],['VIP',1,1,0],['Club PLUS',5,5,0],
+  ]);
+  assert.equal(isEventSoldOut(e,now),false);
+  assert.deepEqual(publicAvailabilityRow(e,e.start.date,54,now),{eventId:e.id,date:'2026-12-26',status:'nearly-sold-out',demandLevel:9,bookable:true});
+});
+test('all single groups, multiple available, all regularly available, and reopening',()=>{
+  for(const [id,label] of [['club','Club'],['plus','Club PLUS'],['premium','Premium'],['vip','VIP']]) {
+    assert.equal(quota(openGroups(id)).label,'Nur '+label);
+  }
+  assert.equal(quota(openGroups('club','plus')).label,'Limited');
+  assert.equal(quota(openGroups('club','plus','premium','vip')),null);
+  const unbounded=event();unbounded.ticket_groups[1].max_quantity=null;
+  assert.equal(quota(unbounded).groups[1].remaining,9);
+  const cap=event({max_tickets_sold_per_occurrence:24});
+  assert.equal(quota(cap).groups[1].remaining,1);assert.equal(quota(cap).eventRemaining,1);
+});
+test('zero configured capacity can advise Kontingent voll without becoming Sold out; true Sold out retains precedence',()=>{
+  const none=event({tickets_available:'false',total_issued_tickets:0,ticket_types:[type('t','g',0,1)],
+    ticket_groups:[{id:'g',name:'Club',max_quantity:0,ticket_ids:['t'],bundle_ids:[],min_per_order:null,max_per_order:null}]});
+  assert.equal(isEventSoldOut(none,now),false);assert.equal(quota(none).label,'Kontingent voll');
+  const auto=openGroups();auto.tickets_available='false';
+  assert.equal(isEventSoldOut(auto,now),true);assert.equal(quota(auto),null);
+  assert.equal(quota(event({unavailable:true,unavailable_status:'Sold out',tickets_available:false})),null);
+  const global=event({max_tickets_sold_per_occurrence:23,tickets_available:false});
+  assert.equal(quota(global).label,'Kontingent voll');
+});
+test('known closures, past, holds, baskets, restricted or missing stock and contradictory flags suppress quota warnings',()=>{
+  const cases=[e=>{e.hidden='true'},e=>{e.private='true'},e=>{e.status='sales_closed'},e=>{e.unavailable=true},
+    e=>{e.start.unix=now-1},e=>{e.tickets_available_at=now+3600},e=>{e.tickets_unavailable_at=now-1},
+    e=>{e.total_holds=1},e=>{e.ticket_types[0].quantity_held=1},e=>{e.ticket_types[0].quantity_in_baskets=1},
+    e=>{e.ticket_types[0].access_code='secret'},e=>{e.ticket_types[0].status='off_sale'},
+    e=>{e.ticket_types[0].hide_until=now+3600},e=>{e.ticket_types[0].type='reserved_seating'},e=>{e.ticket_types[0].min_per_order=2},
+    e=>{e.ticket_types[0].quantity_total=999},e=>{e.ticket_groups[0].ticket_ids.pop()},e=>{e.ticket_groups[0].bundle_ids.push('b')},
+    e=>{e.total_issued_tickets=24},e=>{delete e.max_tickets_sold_per_occurrence},e=>{delete e.ticket_groups[1].max_quantity},
+    e=>{e.tickets_available='false'},e=>{e.available_status='Coming soon'}];
+  for(const [i,change] of cases.entries()){const e=event();change(e);assert.equal(quota(e),null,'case '+i);}
+});
+test('Staff feed includes group advisory from existing snapshot, refreshes after reopening; Public projection does not disclose quotas',async t=>{
+  let current=event(),clock=now*1000,eventReads=0;
+  t.mock.method(Date,'now',()=>clock);
+  // 23 paid packages, 54 actual booked guests, independently of remaining stock.
+  const guests=[1,...Array(8).fill(2),3,3,4,...Array(4).fill(2),4,4,...Array(4).fill(2),3];
+  t.mock.method(globalThis,'fetch',async input=>{
+    const u=new URL(input);
+    if(u.pathname==='/v1/events'){eventReads++;return Response.json({data:[current],links:{next:null}});}
+    if(u.pathname==='/v1/issued_tickets')return Response.json({data:guests.map((n,i)=>({id:'it_'+i,event_id:current.id,description:n+' Guests',status:'valid',created_at:now-86401})),links:{next:null}});
+    if(u.pathname==='/v2/orders')return Response.json({data:[],links:{next:null}});
+    throw new Error('Unexpected request');
+  });
+  let feed=await readTicketFeed('quota-test');
+  assert.equal(feed.nights[0].guests,54);assert.equal(feed.nights[0].quota.label,'Nur Premium');assert.equal(eventReads,1);
+  const publicFeed=await readPublicAvailability('quota-test',clock);
+  assert.equal(publicFeed.events[0].status,'nearly-sold-out');assert.deepEqual(Object.keys(publicFeed.events[0]).sort(),['bookable','date','demandLevel','eventId','status']);
+  current=openGroups('club','plus','premium','vip');clock+=61_000;
+  feed=await readTicketFeed('quota-test');assert.equal(feed.nights[0].quota,undefined);assert.equal(eventReads,3);
+});
+test('existing champagne Sold out pill takes precedence; quota disclosure has keyboard-native button and read-only link',()=>{
+  const ui=readFileSync(new URL('../components/staff/ticket-sales.tsx',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../app/staff/staff.css',import.meta.url),'utf8');
+  assert.match(ui,/n\.soldOut && <small className="sold-out-pill">Sold out<\/small>/);
+  assert.match(ui,/!n\.soldOut && n\.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded=/);
+  assert.match(css,/\.sold-out-pill\s*\{[^}]*background:#f2e8ce;/);
+  assert.match(ui,/Pakete, keine Sitzplätze/);
+  assert.match(ui,/https:\/\/app\.tickettailor\.com\/event/);
+});

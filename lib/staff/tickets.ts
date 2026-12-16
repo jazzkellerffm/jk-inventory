@@ -6,9 +6,11 @@ import {ticketDay, weekDay} from "./ticket-weeks";
 import { ticketCategory, includedDrinks, packageSize, paidSupply, type Supply } from "./entitlements";
 import { bookingState, countPublicGuests, isEventSoldOut, isPublicOccurrence, isValidAdmission, publicAvailabilityRow, type AvailabilityEvent, type PublicAvailability, type PublicAvailabilityEvent } from "./public-availability";
 
+import { ticketQuota, type TicketQuota } from "./ticket-quotas";
+
 type EventRow = AvailabilityEvent;
 type Ticket = { id: string; event_id: string; description: string; status: string; add_on_id?: string; created_at: number };
-export type TicketNight = { soldOut?: boolean; id: string; name: string; start: number; guests: number; recent: number; drinks: number; unknown: number };
+export type TicketNight = { soldOut?: boolean; quota?: TicketQuota; id: string; name: string; start: number; guests: number; recent: number; drinks: number; unknown: number };
 export type NightCounts = { soldOut: number; busy: number; half: number; quiet: number; unclear: number };
 export type BookingAlert = { id: string; at: number; label: string; eventId?: string; eventDate?: string; eventName?: string };
 type BookingLine = { ticket: string; eventId?: string; event?: string; date?: string };
@@ -145,7 +147,7 @@ async function collect(key: string, now: number, serviceDay: string): Promise<Ti
       night.unknown += unknown;
       completed.set(event.start.date, night);
     }
-    if (event.start.date >= start && event.start.date < end) nights.push({soldOut,id:event.id,name:event.name,start:event.start.unix,guests,recent,drinks,unknown});
+    if (event.start.date >= start && event.start.date < end) nights.push({soldOut,quota: soldOut ? undefined : ticketQuota(event, now) ?? undefined,id:event.id,name:event.name,start:event.start.unix,guests,recent,drinks,unknown});
   }
   let foodPreorders: number | null = 0;
   try {

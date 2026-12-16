@@ -6,6 +6,8 @@ type TicketTypeStock = {
   type: string;
   status: string;
   group_id: string | null;
+  min_per_order?: number | null;
+  max_per_order?: number | null;
   access_code: string | null;
   hide_until: unknown;
   hide_after: unknown;
@@ -17,6 +19,9 @@ type TicketTypeStock = {
 };
 type TicketGroupStock = {
   id: string;
+  name?: string;
+  min_per_order?: number | null;
+  max_per_order?: number | null;
   ticket_ids: string[];
   bundle_ids: string[];
   max_quantity: number | null;
@@ -39,6 +44,7 @@ export type TicketEventStatus = {
   bundles?: unknown[];
   total_holds?: number;
   total_issued_tickets?: number;
+  max_tickets_sold_per_occurrence?: number | null;
 };
 export type AvailabilityEvent = TicketEventStatus & {
   id: string;
@@ -83,7 +89,7 @@ function timestamp(value: unknown): number | null | undefined {
   return undefined;
 }
 
-function isOpenWindow(from: unknown, through: unknown, now: number): boolean {
+export function isOpenWindow(from: unknown, through: unknown, now: number): boolean {
   const opening = timestamp(from), closing = timestamp(through);
   return opening !== undefined && closing !== undefined
     && (opening === null || opening <= now) && (closing === null || closing > now);

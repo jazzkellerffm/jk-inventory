@@ -411,6 +411,22 @@
 @media (prefers-reduced-motion:reduce) { .ticket-loader::before { animation:none; } }
 
 .sold-out-pill { display:inline-block; vertical-align:middle; transform:translateY(1px); margin-inline-start:.5rem; padding:calc(.15rem + 1px) .45rem calc(.15rem - 1px); border-radius:999px; background:#f2e8ce; color:#29443d; font-size:.68rem; line-height:1.2; white-space:nowrap; }
+.quota-pill { display:inline-flex; align-items:center; gap:3px; max-width:100%; min-height:25px; margin-inline-start:.5rem; padding:.2rem .5rem; border:0; border-radius:999px; background:#F3E1DF; color:#74453F; font:inherit; font-size:.73rem; font-weight:600; line-height:1.2; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
+.quota-pill svg { flex:none; transition:transform .15s ease; }
+.quota-pill[aria-expanded="true"] svg { transform:rotate(180deg); }
+.quota-pill:focus-visible, .quota-manage:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.quota-details { grid-column:1 / -1; display:grid; gap:8px; padding:12px 14px; margin-top:4px; background:#F7F1EF; border-radius:14px; font-size:13px; }
+.quota-details-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
+.quota-details small { color:var(--muted); font-size:12px; }
+.quota-groups { list-style:none; margin:0; padding:0; display:grid; }
+.quota-groups li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:4px 10px; padding:7px 0; border-bottom:1px solid var(--line); }
+.quota-groups li > span { overflow-wrap:anywhere; }
+.quota-groups li > b { text-align:right; color:#315B49; font-weight:600; white-space:nowrap; }
+.quota-groups li > b[data-empty] { color:#8C5048; }
+.quota-manage { display:inline-flex; align-items:center; justify-self:start; gap:4px; color:var(--accent); font-weight:600; text-decoration:underline; text-underline-offset:2px; min-height:36px; }
+@media (max-width:380px) { .quota-groups li { grid-template-columns:minmax(0,1fr) auto; } .quota-groups li > small { grid-column:1; grid-row:2; } .quota-groups li > b { grid-column:2; grid-row:1 / span 2; } }
+@media (prefers-reduced-motion:reduce) { .quota-pill svg { transition:none; } }
+
 
 .staff-order-banner[data-kind="booking"] { background:var(--cream); color:#28463f; }
 

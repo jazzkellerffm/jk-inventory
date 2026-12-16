@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TicketLoader } from "./ticket-loader";
 import { Performance } from "./performance";
-import { ServicePlan } from "./service-plan";
-import { ArrowUpRight, ChevronDown, Ticket } from "lucide-react";
+import { ServicePlan, type ServicePlanHandle } from "./service-plan";
+import { ArrowDown, ChevronDown, Ticket } from "lucide-react";
 import type { TicketFeed } from "@/lib/staff/tickets";
 import type { TicketQuota } from "@/lib/staff/ticket-quotas";
 
@@ -95,6 +95,7 @@ export function NightDrinks({example,feed,state,refreshing,today}:Props & {today
 
 export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props & {week: number; setWeek: (week: number) => void}) {
   const [openQuota,setOpenQuota] = useState<string|null>(null);
+  const servicePlan = useRef<ServicePlanHandle>(null);
   const asOf=feed?.asOf ?? Math.floor(Date.now()/1000);
   const start=weekDay(asOf,week*7), end=weekDay(asOf,week*7+7);
   const nights=(feed?.nights ?? []).filter(n=>ticketDay(n.start)>=start && ticketDay(n.start)<end);
@@ -119,7 +120,7 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
         </div>
         <div className="ticket-figures"><strong>{n.unknown ? "≥ " : ""}{n.guests}</strong><small>{n.recent} neu</small></div>
         {n.unknown > 0 && <small className="ticket-uncertain">{n.unknown} Pakete ungeklärt</small>}
-        {!n.soldOut && n.quota && state !== "unavailable" && openQuota===n.id && <QuotaDetails quota={n.quota} id={`quota-${n.id}`}/>}
+        {!n.soldOut && n.quota && state !== "unavailable" && openQuota===n.id && <QuotaDetails quota={n.quota} id={`quota-${n.id}`} onOpenService={()=>servicePlan.current?.openEvent(n.id)}/>}
       </li>)}</ul>
       <p className="ticket-legend"><i aria-hidden="true"/> Neu gebuchte Gäste in den letzten 24 Stunden</p>
     </> :
@@ -127,10 +128,10 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
     {feed && <BookingHistory day={feed.bookingDay}/>}
   </section>
   <Performance feed={feed} example={example} state={state} refreshing={refreshing}/>
-  <ServicePlan state={state} nights={feed?.nights ?? []} defaultId={upcoming[0]?.id} example={example}/></>;
+  <ServicePlan ref={servicePlan} state={state} nights={feed?.nights ?? []} defaultId={upcoming[0]?.id} example={example}/></>;
 }
 
-function QuotaDetails({quota,id}: {quota:TicketQuota; id:string}) {
+function QuotaDetails({quota,id,onOpenService}: {quota:TicketQuota; id:string; onOpenService:()=>void}) {
   return <div className="quota-details" id={id}>
     <div className="quota-details-heading"><strong>Kontingente</strong><small>Pakete, keine Sitzplätze</small></div>
     {quota.eventRemaining !== null && <small>Gemeinsamer Eventrest: {quota.eventRemaining} {quota.eventRemaining===1 ? "Paket" : "Pakete"}. Gruppenreste nicht addieren.</small>}
@@ -138,7 +139,7 @@ function QuotaDetails({quota,id}: {quota:TicketQuota; id:string}) {
       <span>{g.label}</span><small>{g.booked}{g.capacity===null ? " gebucht" : "/"+g.capacity+" gebucht"}</small>
       <b data-empty={g.remaining===0 || undefined}>{g.remaining===0 ? "Erschöpft" : g.remaining+" frei"}</b>
     </li>)}</ul>
-    <a className="quota-manage" href="https://app.tickettailor.com/event" target="_blank" rel="noopener noreferrer">Ticket Tailor öffnen <ArrowUpRight size={14} aria-hidden="true"/></a>
+    <button type="button" className="quota-service" aria-controls="service-door" onClick={onOpenService}>Service &amp; Door öffnen <ArrowDown size={14} aria-hidden="true"/></button>
   </div>;
 }
 

@@ -1,6 +1,6 @@
 "use client";
 import { TicketLoader } from "./ticket-loader";
-import { useEffect, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Check, ChevronDown, ClipboardList, Download } from "lucide-react";
 import type { Booking, TicketNight } from "@/lib/staff/tickets";
 import { groupServiceBookings, type DisplayBooking } from "@/lib/staff/service-display-groups";
@@ -183,13 +183,29 @@ function List({night,example,view,setView}:{night:TicketNight;example:boolean;vi
 
 }
 
-export function ServicePlan({nights,example,defaultId,state}:{nights:TicketNight[];example:boolean;defaultId?:string;state:string}){
+export type ServicePlanHandle = { openEvent: (id:string) => void };
+
+export function ServicePlan({nights,example,defaultId,state,ref}:{nights:TicketNight[];example:boolean;defaultId?:string;state:string;ref?:Ref<ServicePlanHandle>}){
   const [view,setView] = useState("Vorbestellungen");
   const [open,setOpen]=useState(false);
   const [selected,setSelected]=useState("");
+  const [jump,setJump]=useState(0);
+  const section=useRef<HTMLDetailsElement>(null);
+  useImperativeHandle(ref,()=>({openEvent(eventId){
+    if (!nights.some(n=>n.id===eventId)) return;
+    setSelected(eventId);
+    setView("Vorbestellungen");
+    setOpen(true);
+    setJump(value=>value+1);
+  }}),[nights]);
+  useLayoutEffect(()=>{
+    if (!jump || !section.current) return;
+    section.current.scrollIntoView({block:"start",behavior:"instant"});
+    section.current.querySelector("summary")?.focus({preventScroll:true});
+  },[jump]);
   const night=nights.find(n=>n.id===(selected || defaultId)) ?? nights[0];
   const id=night?.id;
-  return <details id="service-door" className="staff-panel staff-service" onToggle={e=>setOpen(e.currentTarget.open)}>
+  return <details ref={section} id="service-door" className="staff-panel staff-service" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary><ClipboardList size={20}/> Service &amp; Door</summary>
     {open && id && <><div className="service-event-field">
       <label htmlFor="service-event">Veranstaltung</label>
@@ -197,6 +213,10 @@ export function ServicePlan({nights,example,defaultId,state}:{nights:TicketNight
         {nights.map(n=><option key={n.id} value={n.id}>{date.format(n.start*1000)} · {n.name}</option>)}
       </select>
     </div>
+      {view==="Vorbestellungen" && <div className="service-included-count">
+        <span>Gebuchte Included Drinks {state==="unavailable" && <small>· Letzter Stand</small>}</span>
+        <strong>{night.unknown ? "≥ " : ""}{night.drinks}</strong>
+      </div>}
       <List key={id} night={night} example={example} view={view} setView={setView}/></>}
     {open && !id && (state==="loading" ? <TicketLoader label="Veranstaltungen aus Ticket Tailor werden geladen"/> :
       state==="unavailable" ? <p role="status">Ticket Tailor ist gerade nicht erreichbar. Die Termine werden automatisch erneut geladen.</p> :

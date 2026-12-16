@@ -96,12 +96,19 @@ test('Staff feed includes group advisory from existing snapshot, refreshes after
   current=openGroups('club','plus','premium','vip');clock+=61_000;
   feed=await readTicketFeed('quota-test');assert.equal(feed.nights[0].quota,undefined);assert.equal(eventReads,3);
 });
-test('existing champagne Sold out pill takes precedence; quota disclosure has keyboard-native button and read-only link',()=>{
+test('existing champagne Sold out pill takes precedence; quota disclosure has keyboard-native button and event-specific Service & Door navigation',()=>{
   const ui=readFileSync(new URL('../components/staff/ticket-sales.tsx',import.meta.url),'utf8');
   const css=readFileSync(new URL('../app/staff/staff.css',import.meta.url),'utf8');
   assert.match(ui,/n\.soldOut && <small className="sold-out-pill">Sold out<\/small>/);
   assert.match(ui,/!n\.soldOut && n\.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded=/);
   assert.match(css,/\.sold-out-pill\s*\{[^}]*background:#f2e8ce;/);
   assert.match(ui,/Pakete, keine Sitzplätze/);
-  assert.match(ui,/https:\/\/app\.tickettailor\.com\/event/);
+  assert.doesNotMatch(ui,/app\.tickettailor\.com|Ticket Tailor öffnen/);
+  assert.match(ui,/onOpenService=\{\(\)=>servicePlan\.current\?\.openEvent\(n\.id\)\}/);
+  assert.match(ui,/aria-controls="service-door" onClick=\{onOpenService\}/);
+  const service=readFileSync(new URL('../components/staff/service-plan.tsx',import.meta.url),'utf8');
+  assert.match(service,/openEvent\(eventId\)\{[\s\S]*?setSelected\(eventId\);\s*setView\("Vorbestellungen"\);\s*setOpen\(true\);/);
+  assert.match(service,/scrollIntoView\(\{block:"start"/);
+  assert.match(service,/Gebuchte Included Drinks/);
+  assert.match(service,/<List key=\{id\} night=\{night\}/);
 });

@@ -475,3 +475,7 @@ Beim live geprüften NYJB-Termin 17.12. (ev_9517103) waren alle gemeinsamen Pake
 ### 16.12.2026 · Kontingent → Service & Door
 
 Der externe Verwaltungslink wurde auf Philipps Wunsch entfernt. Der interne Button öffnet Service & Door mit der Event-ID aus der angeklickten Kontingentübersicht, setzt die Ansicht auf Vorbestellungen zurück und scrollt zur geöffneten Sektion. Der Service-Eventwechsel verwendet den vorhandenen lesenden Abruf; zusätzlich wird die Zahl der gebuchten Included Drinks aus dem bestehenden Staff-Ticketfeed angezeigt (Ansprüche aus Tickets, keine bereits bestellten Getränke). Champagner-Sold-out-Pill, Kontingentlogik, Berechtigungen und normale Eventauswahl unverändert.
+
+### 16.12.2026 · Grafische Kontingentübersicht
+
+Lucide CircleX in gedämpftem Rosé für erschöpfte Gruppen, CircleCheck in Salbei für buchbare Pakete, kompakte numerische Statuspill „0 frei“ bzw. „n frei“. Paketsegmente visualisieren das tatsächliche Gruppenlimit: Rosé gebucht, Salbei buchbar, neutralgrau für durch Typ-/Eventlimits nicht buchbaren Rest. Bei fehlendem Gruppenlimit keine erfundene Skala; große Gruppen als proportionaler Balken statt unlesbarer Einzelstreifen. Interner Service-&-Door-Button mit ClipboardList/ArrowDown, bestehende Champagner-Sold-out-Pill unverändert. Keine Änderung der Ticketdaten, Verkaufslogik oder Berechtigungen.

@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { TicketLoader } from "./ticket-loader";
 import { Performance } from "./performance";
 import { ServicePlan, type ServicePlanHandle } from "./service-plan";
-import { ArrowDown, ChevronDown, Ticket } from "lucide-react";
+import { ArrowDown, ChevronDown, CircleCheck, CircleX, ClipboardList, Ticket } from "lucide-react";
 import type { TicketFeed } from "@/lib/staff/tickets";
 import type { TicketQuota } from "@/lib/staff/ticket-quotas";
+import { quotaSegments } from "@/lib/staff/quota-display";
 
 import { ticketCategory, packageSize, includedDrinks } from "@/lib/staff/entitlements";
 import { serviceDate } from "@/lib/staff/service-day";
@@ -135,11 +136,20 @@ function QuotaDetails({quota,id,onOpenService}: {quota:TicketQuota; id:string; o
   return <div className="quota-details" id={id}>
     <div className="quota-details-heading"><strong>Kontingente</strong><small>Pakete, keine Sitzplätze</small></div>
     {quota.eventRemaining !== null && <small>Gemeinsamer Eventrest: {quota.eventRemaining} {quota.eventRemaining===1 ? "Paket" : "Pakete"}. Gruppenreste nicht addieren.</small>}
-    <ul className="quota-groups">{quota.groups.map(g=><li key={g.id}>
-      <span>{g.label}</span><small>{g.booked}{g.capacity===null ? " gebucht" : "/"+g.capacity+" gebucht"}</small>
-      <b data-empty={g.remaining===0 || undefined}>{g.remaining===0 ? "Erschöpft" : g.remaining+" frei"}</b>
-    </li>)}</ul>
-    <button type="button" className="quota-service" aria-controls="service-door" onClick={onOpenService}>Service &amp; Door öffnen <ArrowDown size={14} aria-hidden="true"/></button>
+    <ul className="quota-groups">{quota.groups.map(g=>{
+      const Icon=g.remaining===0 ? CircleX : CircleCheck;
+      const segments=quotaSegments(g);
+      return <li key={g.id}>
+        <div className="quota-group-line">
+          <span className="quota-group-name"><Icon size={18} strokeWidth={1.8} data-empty={g.remaining===0 || undefined} aria-hidden="true"/><span>{g.label}</span></span>
+          <small className="quota-group-booked" title="Gebuchte Pakete" aria-label={g.capacity===null ? g.booked+" Pakete gebucht" : g.booked+" von "+g.capacity+" Paketen gebucht"}>{g.booked}{g.capacity===null ? " gebucht" : "/"+g.capacity}</small>
+          <b className="quota-group-status" data-empty={g.remaining===0 || undefined}>{g.remaining} frei</b>
+        </div>
+        {segments.length>0 && <div className="quota-segments" aria-hidden="true">{segments.map((segment,i)=><i key={i} data-kind={segment.kind} style={{flexGrow:segment.count}}/>)}</div>}
+      </li>;
+    })}</ul>
+    {quota.groups.some(g=>g.capacity!==null && g.booked+g.remaining<g.capacity) && <small className="quota-unavailable-note"><i aria-hidden="true"/> Nicht buchbarer Rest</small>}
+    <button type="button" className="quota-service" aria-controls="service-door" onClick={onOpenService}><ClipboardList size={17} aria-hidden="true"/> Service &amp; Door öffnen <ArrowDown size={14} aria-hidden="true"/></button>
   </div>;
 }
 

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ticketQuota } from '../lib/staff/ticket-quotas.ts';
+import { quotaSegments } from '../lib/staff/quota-display.ts';
 import { isEventSoldOut, publicAvailabilityRow } from '../lib/staff/public-availability.ts';
 import { readTicketFeed, readPublicAvailability } from '../lib/staff/tickets.ts';
 
@@ -111,4 +112,17 @@ test('existing champagne Sold out pill takes precedence; quota disclosure has ke
   assert.match(service,/scrollIntoView\(\{block:"start"/);
   assert.match(service,/Gebuchte Included Drinks/);
   assert.match(service,/<List key=\{id\} night=\{night\}/);
+});
+
+
+test('visual package segments distinguish booked, free and non-bookable capacity without fabricating a limit',()=>{
+  const kinds=(capacity,booked,remaining)=>quotaSegments({capacity,booked,remaining}).map(s=>s.kind);
+  assert.deepEqual(kinds(8,3,5),[...Array(3).fill('booked'),...Array(5).fill('free')]);
+  assert.deepEqual(kinds(8,3,2),['booked','booked','booked','free','free','unavailable','unavailable','unavailable']);
+  assert.deepEqual(kinds(2,2,0),['booked','booked']);
+  assert.deepEqual(kinds(2,4,0),['booked','booked']);
+  assert.deepEqual(kinds(null,2,4),[]);
+  assert.deepEqual(kinds(0,0,0),[]);
+  assert.deepEqual(quotaSegments({capacity:1000,booked:700,remaining:100}),[
+    {kind:'booked',count:700},{kind:'free',count:100},{kind:'unavailable',count:200}]);
 });

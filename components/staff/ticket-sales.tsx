@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { TicketLoader } from "./ticket-loader";
 import { Performance } from "./performance";
 import { ServicePlan, type ServicePlanHandle } from "./service-plan";
-import { ArrowDown, ChevronDown, CircleCheck, CircleX, ClipboardList, Ticket } from "lucide-react";
+import { ArrowDown, ChevronDown, CircleCheck, CircleX, ClipboardList, EyeOff, ShoppingCart, Ticket } from "lucide-react";
 import type { TicketFeed } from "@/lib/staff/tickets";
 import type { TicketQuota } from "@/lib/staff/ticket-quotas";
 import { PackagePills, PackageMixSummary } from "./package-mix";
@@ -35,6 +35,12 @@ const demoSoldOutLabels = [
   ...Array(3).fill("Premium 2 Guests"), "Premium 4 Guests", "Premium 4 Guests",
   "VIP 4 Guests",
 ];
+const demoLimitedGroups = [
+  {id:"demo-limited-club", label:"Club", booked:10, capacity:10, remaining:0, state:"exhausted", mix:summarizePackageSizes([...Array(8).fill("Club 2 Guests"),...Array(2).fill("Club 4 Guests")])},
+  {id:"demo-limited-plus", label:"Club PLUS", booked:3, capacity:4, remaining:0, state:"reserved", inBaskets:1, mix:summarizePackageSizes(["Club PLUS 2 Guests","Club PLUS 2 Guests","Club PLUS 3 Guests"])},
+  {id:"demo-limited-premium", label:"Premium", booked:3, capacity:8, remaining:5, state:"available", mix:summarizePackageSizes(["Premium 3 Guests","Premium 4 Guests","Premium 4 Guests"])},
+  {id:"demo-limited-vip", label:"VIP", booked:0, capacity:2, remaining:0, state:"hidden", mix:summarizePackageSizes([])},
+] satisfies TicketQuota["groups"];
 const demoGroupMix=(label:string)=>summarizePackageSizes(demoBookedLabels.filter(t=>t.startsWith(label+" ") && (label!=="Club"||!t.startsWith("Club PLUS"))));
 const demo: TicketFeed = {ticketActivity: {
   asOf: 1794859200,
@@ -51,7 +57,7 @@ const demo: TicketFeed = {ticketActivity: {
 ]},monthlyGuests:{count:812,unknownPackages:0},monthlyNights:{soldOut:2,busy:4,half:3,quiet:1,unclear:0},foodPreorders:2,asOf:1794859200,monthlyCategories:{Club:164,"Club Plus":83,Premium:62,VIP:8,"Worldstar VIP":2,"Weitere Tickets":0},monthlyTables:{vip:8,worldstar:2},nights:Array.from({length:4},(_,week)=>["Jazz Jam Session","New York Jazz Bar","Friday Quartet","Saturday Trio","Swingin’ Sunday"].map((name,i)=>({
   soldOut:week===0 && i===4,id:String(week*5+i),name,start:1795028400+(week*7+i)*86400,guests:[26,18,42,52,60][i],recent:[4,2,8,5,0][i],drinks:[12,6,18,24,20][i],unknown:0,
   packageMix:week===0 && i===3 ? serviceTicketSummary(demoBookedLabels) : week===0 && i===4 ? serviceTicketSummary(demoSoldOutLabels) : undefined,
-  quota:week===0 && i===3 ? {label:"Nur Premium",eventRemaining:null,groups:[
+  quota:week===0 && i===2 ? {label:"Nur Premium",eventRemaining:null,eventReserved:1,groups:demoLimitedGroups} : week===0 && i===3 ? {label:"Nur Premium",eventRemaining:null,groups:[
     {id:"demo-club",label:"Club",mix:demoGroupMix("Club"),booked:10,capacity:10,remaining:0},
     {id:"demo-plus",label:"Club PLUS",mix:demoGroupMix("Club PLUS"),booked:5,capacity:5,remaining:0},
     {id:"demo-premium",label:"Premium",mix:demoGroupMix("Premium"),booked:5,capacity:8,remaining:3},
@@ -132,7 +138,7 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
       <ul className="ticket-chart">{nights.map(n => <li key={n.id} className="ticket-night">
         <div className="ticket-event"><b>{date.format(n.start * 1000)}{n.soldOut && (n.packageMix && state !== "unavailable"
           ? <button type="button" className="quota-pill sold-out-pill" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>Sold out<ChevronDown size={12} aria-hidden="true"/></button>
-          : <small className="quota-pill sold-out-pill sold-out-static">Sold out</small>)}{!n.soldOut && n.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>{n.quota.label}<ChevronDown size={12} aria-hidden="true"/></button>}{!n.soldOut && !n.quota && n.packageMix && state !== "unavailable" && <button type="button" className="quota-pill package-mix-toggle" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>Pakete<ChevronDown size={12} aria-hidden="true"/></button>}</b><span>{n.name}</span></div>
+          : <small className="quota-pill sold-out-pill sold-out-static">Sold out</small>)}{!n.soldOut && n.quota && state !== "unavailable" && <button type="button" className={`quota-pill${n.quota.label==="Pakete" ? " package-mix-toggle" : ""}`} aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>{n.quota.label}<ChevronDown size={12} aria-hidden="true"/></button>}{!n.soldOut && !n.quota && n.packageMix && state !== "unavailable" && <button type="button" className="quota-pill package-mix-toggle" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>Pakete<ChevronDown size={12} aria-hidden="true"/></button>}</b><span>{n.name}</span></div>
         <div className="ticket-track" aria-hidden="true">
           <div className="ticket-fill" style={{width:100 * n.guests / scale + "%"}}>
             <i style={{width:(n.guests ? 100 * n.recent / n.guests : 0) + "%"}}/>
@@ -142,7 +148,7 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
         {n.unknown > 0 && <small className="ticket-uncertain">{n.unknown} Pakete ungeklärt</small>}
         {!n.soldOut && n.quota && state !== "unavailable" && openQuota===n.id && <QuotaDetails quota={n.quota} id={`quota-${n.id}`} onOpenService={()=>servicePlan.current?.openEvent(n.id)}/>}
         {(n.soldOut || !n.quota) && n.packageMix && state !== "unavailable" && openQuota===n.id && <div className="quota-details" id={`quota-${n.id}`}>
-          <div className="quota-details-heading"><strong>Gebuchte Pakete</strong><small>Keine feste Tischzuweisung</small></div>
+          <div className="quota-details-heading"><strong>Gebuchte Pakete</strong><small>{n.soldOut ? "Keine feste Tischzuweisung" : "Kontingentdaten nicht vollständig prüfbar"}</small></div>
           <PackageMixSummary mix={n.packageMix}/>
           <button type="button" className="quota-service" onClick={()=>servicePlan.current?.openEvent(n.id)}><ClipboardList size={17} aria-hidden="true"/> Service &amp; Door öffnen <ArrowDown size={14} aria-hidden="true"/></button>
         </div>}
@@ -159,20 +165,24 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
 function QuotaDetails({quota,id,onOpenService}: {quota:TicketQuota; id:string; onOpenService:()=>void}) {
   return <div className="quota-details" id={id}>
     <div className="quota-details-heading"><strong>Kontingente</strong><small>Pakete, keine Sitzplätze</small></div>
-    {quota.eventRemaining !== null && <small>Gemeinsamer Eventrest: {quota.eventRemaining} {quota.eventRemaining===1 ? "Paket" : "Pakete"}. Gruppenreste nicht addieren.</small>}
+    {quota.eventRemaining !== null && <small>Gemeinsamer Eventrest: {quota.eventRemaining} {quota.eventRemaining===1 ? "Paket" : "Pakete"}. Gruppenreste nicht addieren.{!!quota.eventReserved && " · "+quota.eventReserved+" temporär blockiert"}</small>}
     <ul className="quota-groups">{quota.groups.map(g=>{
-      const Icon=g.remaining===0 ? CircleX : CircleCheck;
+      const groupState=g.state ?? (g.remaining===0 ? 'exhausted' : 'available');
+      const Icon=groupState==='hidden' ? EyeOff : groupState==='reserved' ? ShoppingCart : groupState==='exhausted' ? CircleX : CircleCheck;
+      const statusText=groupState==='hidden' ? 'Ausgeblendet' : groupState==='reserved' ? 'Reserviert' : `${g.remaining} frei`;
       const segments=quotaSegments(g);
       return <li key={g.id}>
         <div className="quota-group-line">
-          <div className="quota-group-identity"><span className="quota-group-name"><Icon size={18} strokeWidth={1.8} data-empty={g.remaining===0 || undefined} aria-hidden="true"/><span>{g.label}</span></span>{g.mix ? <PackagePills mix={g.mix}/> : g.booked>0 && <small className="package-mix-missing">Paketmix nicht abgleichbar</small>}</div>
+          <div className="quota-group-identity"><span className="quota-group-name"><Icon size={18} strokeWidth={1.8} data-state={groupState} aria-hidden="true"/><span>{g.label}</span></span>{g.mix ? <PackagePills mix={g.mix}/> : g.booked>0 && <small className="package-mix-missing">Paketmix nicht abgleichbar</small>}</div>
           <small className="quota-group-booked" title="Gebuchte Pakete" aria-label={g.capacity===null ? g.booked+" Pakete gebucht" : g.booked+" von "+g.capacity+" Paketen gebucht"}>{g.booked}{g.capacity===null ? " gebucht" : "/"+g.capacity}</small>
-          <b className="quota-group-status" data-empty={g.remaining===0 || undefined}>{g.remaining} frei</b>
+          <b className="quota-group-status" data-state={groupState}>{statusText}</b>
         </div>
+        {!!(g.inBaskets || g.held) && <small className="quota-reserved-detail">{[(g.inBaskets??0)>0 ? g.inBaskets+" im Warenkorb" : "",(g.held??0)>0 ? g.held+" reserviert" : ""].filter(Boolean).join(" · ")}</small>}
         {segments.length>0 && <div className="quota-segments" aria-hidden="true">{segments.map((segment,i)=><i key={i} data-kind={segment.kind} style={{flexGrow:segment.count}}/>)}</div>}
       </li>;
     })}</ul>
-    {quota.groups.some(g=>g.capacity!==null && g.booked+g.remaining<g.capacity) && <small className="quota-unavailable-note"><i aria-hidden="true"/> Nicht buchbarer Rest</small>}
+    {quota.groups.some(g=>quotaSegments(g).some(s=>s.kind==="reserved")) && <small className="quota-unavailable-note quota-reserved-note"><i aria-hidden="true"/> Temporär blockiert</small>}
+    {quota.groups.some(g=>quotaSegments(g).some(s=>s.kind==="unavailable")) && <small className="quota-unavailable-note"><i aria-hidden="true"/> Nicht buchbarer Rest</small>}
     <button type="button" className="quota-service" aria-controls="service-door" onClick={onOpenService}><ClipboardList size={17} aria-hidden="true"/> Service &amp; Door öffnen <ArrowDown size={14} aria-hidden="true"/></button>
   </div>;
 }

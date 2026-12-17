@@ -51,7 +51,7 @@ test('all single groups, multiple available, all regularly available, and reopen
     assert.equal(quota(openGroups(id)).label,'Nur '+label);
   }
   assert.equal(quota(openGroups('club','plus')).label,'Limited');
-  assert.equal(quota(openGroups('club','plus','premium','vip')),null);
+  assert.equal(quota(openGroups('club','plus','premium','vip')).label,'Pakete');
   const unbounded=event();unbounded.ticket_groups[1].max_quantity=null;
   assert.equal(quota(unbounded).groups[1].remaining,9);
   const cap=event({max_tickets_sold_per_occurrence:24});
@@ -102,7 +102,7 @@ test('Staff feed includes group advisory from existing snapshot, refreshes after
   const publicFeed=await readPublicAvailability('quota-test',clock);
   assert.equal(publicFeed.events[0].status,'nearly-sold-out');assert.deepEqual(Object.keys(publicFeed.events[0]).sort(),['bookable','date','demandLevel','eventId','status']);
   current=openGroups('club','plus','premium','vip');clock+=61_000;
-  feed=await readTicketFeed('quota-test');assert.equal(feed.nights[0].quota,undefined);assert.equal(feed.nights[0].packageMix.length,4);assert.equal(eventReads,3);
+  feed=await readTicketFeed('quota-test');assert.equal(feed.nights[0].quota.label,'Pakete');assert.equal(feed.nights[0].packageMix.length,4);assert.equal(eventReads,3);
 });
 test('existing champagne Sold out pill takes precedence; quota disclosure has keyboard-native button and event-specific Service & Door navigation',()=>{
   const ui=readFileSync(new URL('../components/staff/ticket-sales.tsx',import.meta.url),'utf8');
@@ -112,7 +112,7 @@ test('existing champagne Sold out pill takes precedence; quota disclosure has ke
   assert.match(ui,/!n\.soldOut && !n\.quota && n\.packageMix && state !== "unavailable" && <button type="button" className="quota-pill package-mix-toggle"/);
   assert.doesNotMatch(ui,/\(n\.soldOut \|\| !n\.quota\) && n\.packageMix && state !== "unavailable" && <button/);
   assert.match(ui,/\(n\.soldOut \|\| !n\.quota\) && n\.packageMix && state !== "unavailable" && openQuota===n\.id && <div className="quota-details"/);
-  assert.match(ui,/!n\.soldOut && n\.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded=/);
+  assert.match(ui,/!n\.soldOut && n\.quota && state !== "unavailable" && <button type="button" className=\{`quota-pill.*?`\} aria-expanded=/);
   assert.match(css,/\.sold-out-pill\s*\{[^}]*background:#f2e8ce;/);
   assert.match(ui,/Pakete, keine Sitzplätze/);
   assert.doesNotMatch(ui,/app\.tickettailor\.com|Ticket Tailor öffnen/);
@@ -156,4 +156,84 @@ test('quota package mix uses valid admissions, exact ticket type ids and reconci
  assert.equal(missing.groups[3].mix.tickets,5);
  const unknown=ticketQuota(e,now,admissions.map((a,i)=>i===0?{...a,description:'unknown'}:a));
  assert.equal(unknown.groups[0].mix.unknown,1);
+});
+
+
+// Reproduce the actual shared-pool configurations observed 17 December.
+function configuredEvent(date,groups,extra={}) {
+ const e=event({start:{date,unix:Date.parse(date+'T20:30:00Z')/1000},...extra});
+ e.ticket_types=groups.flatMap(([id,label,cap,rows])=>rows.map(([booked,stock,basket=0,status='on_sale',held=0],i)=>({
+   ...type(id+i,id,booked,stock),status,quantity_in_baskets:basket,quantity_held:held,
+   quantity_total:booked+stock+basket+held
+ })));
+ e.ticket_groups=groups.map(([id,name,max_quantity,rows])=>({id,name,max_quantity,ticket_ids:rows.map((_,i)=>id+i),bundle_ids:[],min_per_order:null,max_per_order:null}));
+ e.total_issued_tickets=e.ticket_types.reduce((sum,t)=>sum+t.quantity_issued,0);
+ return e;
+}
+const satGroups=[
+ ['club','Club',10,[[8,0],[0,4],[2,0]]],
+ ['plus','Club PLUS',8,[[1,1],[5,2,1],[0,4],[1,2]]],
+ ['premium','Premium',8,[[2,6],[1,3],[0,2]]],
+ ['vip','VIP Table',2,[[0,1],[0,2],[0,2],[0,2]]],
+];
+const januaryGroups=[
+ ['club','Club',17,[[0,2],[8,4],[1,3],[1,2]]],
+ ['plus','Club PLUS',3,[[0,3,0,'hidden'],[0,3,0,'hidden'],[0,3,0,'hidden']]],
+ ['premium','Premium',8,[[1,7],[0,3],[0,3]]],
+ ['vip','VIP Table',1,[[0,2],[0,2],[0,1]]],
+];
+
+test('19 December: a checkout basket consumes the last shared Club PLUS package without hiding the other quota groups',()=>{
+ const e=configuredEvent('2026-12-19',satGroups);
+ const q=quota(e);
+ assert.equal(q.label,'Limited');
+ assert.deepEqual(q.groups.map(g=>[g.label,g.booked,g.remaining,g.inBaskets,g.state]),[
+  ['Club',10,0,0,'exhausted'],['Club PLUS',7,0,1,'reserved'],['Premium',3,5,0,'available'],['VIP',0,2,0,'available']
+ ]);
+ assert.deepEqual(quotaSegments(q.groups[1]).map(s=>s.kind),[...Array(7).fill('booked'),'reserved']);
+ const t=e.ticket_types.find(t=>t.quantity_in_baskets===1);t.quantity_in_baskets--;t.quantity++;
+ const reopened=quota(e);assert.equal(reopened.groups[1].remaining,1);assert.equal(reopened.groups[1].state,'available');
+ assert.equal(isEventSoldOut(e,now),false);
+});
+test('7 January: hidden Club PLUS stock is grey and not counted as public bookability; reopening restores normal quotas',()=>{
+ const e=configuredEvent('2027-01-07',januaryGroups);
+ const q=quota(e);
+ assert.equal(q.label,'Limited');
+ assert.deepEqual(q.groups.map(g=>[g.label,g.booked,g.remaining,g.state]),[
+  ['Club',10,7,'available'],['Club PLUS',0,0,'hidden'],['Premium',1,7,'available'],['VIP',0,1,'available']
+ ]);
+ assert.deepEqual(quotaSegments(q.groups[1]).map(s=>s.kind),['unavailable','unavailable','unavailable']);
+ for(const t of e.ticket_types)t.status='on_sale';
+ const reopened=quota(e);assert.equal(reopened.label,'Pakete');assert.equal(reopened.groups[1].remaining,3);
+});
+test('holds and baskets subtract once from each shared limit; never create a sold-out claim',()=>{
+ const e=configuredEvent('2026-12-19',[
+  ['a','Club',3,[[1,3,0,'on_sale',1]]],
+  ['b','Premium',3,[[1,2,1]]],
+ ],{total_holds:1,max_tickets_sold_per_occurrence:4,tickets_available:false});
+ const q=quota(e);assert.equal(q.eventRemaining,0);assert.equal(q.eventReserved,2);assert.equal(q.label,'Reserviert');
+ assert.ok(q.groups.every(g=>g.state==='reserved'&&g.remaining===0));
+ assert.equal(isEventSoldOut(e,now),false);
+ assert.equal(publicAvailabilityRow(e,e.start.date,4,now).status,'unknown');
+ e.tickets_available=true;e.max_tickets_sold_per_occurrence=5;
+ const reopened=quota(e);assert.equal(reopened.eventRemaining,1);assert.deepEqual(reopened.groups.map(g=>g.remaining),[1,1]);
+ assert.equal(reopened.label,'Pakete');
+});
+test('mixed hidden and on-sale alternatives never inflate stock; booked hidden packages still occupy the cap',()=>{
+ const e=configuredEvent('2027-01-07',[
+  ['club','Club',5,[[2,5,0,'hidden'],[1,1]]],
+  ['vip','VIP',1,[[0,1]]],
+ ]);
+ const q=quota(e);assert.equal(q.groups[0].booked,3);assert.equal(q.groups[0].remaining,1);
+ assert.equal(q.groups[0].state,'available');
+ assert.deepEqual(quotaSegments(q.groups[0]).map(s=>s.kind),['booked','booked','booked','free','unavailable']);
+});
+test('complete temporary and hidden states are staff-only; inconsistent counts fail safely',()=>{
+ const e=configuredEvent('2027-01-07',januaryGroups);
+ e.tickets_available=false;assert.equal(quota(e),null);
+ for(const t of e.ticket_types)t.status='hidden';
+ assert.equal(quota(e).label,'Nicht im Verkauf');
+ assert.equal(isEventSoldOut(e,now),false);
+ const p=event();p.ticket_types[0].quantity_in_baskets=-1;assert.equal(quota(p),null);
+ const r=event();delete r.ticket_types[0].quantity_held;assert.equal(quota(r),null);
 });

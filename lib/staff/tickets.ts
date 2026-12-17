@@ -44,8 +44,9 @@ export async function readPublicAvailability(key: string, now = Date.now()): Pro
   const started = Math.floor(now / 1000);
   const auth = "Basic " + Buffer.from(key + ":").toString("base64");
   const signal = AbortSignal.timeout(22_000);
-  const events = (await pages<AvailabilityEvent>("events", { start_at_gte: String(started) }, auth, signal))
-    .filter(event => isPublicOccurrence(event, started) && !isCancelledEvent(event))
+  // A Frankfurt calendar day can last 25 hours. Filter by local date below.
+  const events = (await pages<AvailabilityEvent>("events", { start_at_gte: String(started - 25 * 3600) }, auth, signal))
+    .filter(event => isPublicOccurrence(event, started, true) && !isCancelledEvent(event))
     .sort((a, b) => a.start.unix - b.start.unix || a.id.localeCompare(b.id));
   const rows: PublicAvailabilityEvent[] = [];
   // Bound TT concurrency and keep slow or incomplete guest reads local to the affected event.

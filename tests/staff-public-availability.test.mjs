@@ -55,7 +55,7 @@ test('entire public snapshot: event and ticket pagination, privacy, Berlin dates
     assert.equal(opts.headers.Authorization,'Basic '+Buffer.from('test-key:').toString('base64'));
     assert.equal(opts.cache,'no-store');
     if(u.pathname.endsWith('/events')){
-      assert.equal(u.searchParams.get('start_at_gte'),String(now/1000));
+      assert.equal(u.searchParams.get('start_at_gte'),String(now/1000 - 25*3600));
       eventPages++;
       return u.searchParams.has('starting_after')?page(events.slice(5)):page(events.slice(0,5),'https://api.tickettailor.com/v1/events?starting_after=ev_5');
     }
@@ -194,4 +194,26 @@ test('public snapshot and Staff ticket feed share the proof; re-opening clears b
   assert.equal(second.events[0].status,'nearly-sold-out');
   feed=await readTicketFeed('public-and-staff-test');
   assert.equal(feed.nights[0].soldOut,false);assert.equal(showtime(feed.nights,clock).percent,95);
+});
+
+test('retain public sellouts during the show and exclude earlier endings and previous Berlin days', async t => {
+  for (const [day, zone] of [['2026-12-17','+01:00'], ['2027-07-14','+02:00']]) {
+    const at = time => Date.parse(day+'T'+time+zone)/1000;
+    const event = occurrence('ev_9517103', {
+      start:{date:day,unix:at('21:00')}, unavailable:true, unavailable_status:'Sold out',
+    });
+    const clock = at('22:22');
+    assert.equal(isPublicOccurrence(event, clock, true), true);
+    assert.equal(isPublicOccurrence({...event,private:true}, clock, true), false);
+    assert.equal(isPublicOccurrence({...event,end:{unix:clock}}, clock, true), false);
+    assert.equal(isPublicOccurrence(event, at('23:59:59')+1, true), false);
+    assert.equal(isPublicOccurrence(event, at('23:59:59')+7201, true), false);
+    t.mock.method(globalThis,'fetch',async url=>{
+      const from=Number(new URL(url).searchParams.get('start_at_gte'));
+      return page(event.start.unix>=from?[event]:[]);
+    });
+    const feed = await readPublicAvailability('test',clock*1000);
+    assert.deepEqual(feed.events,[{eventId:event.id,date:day,status:'sold-out',demandLevel:10,bookable:false}]);
+    t.mock.restoreAll();
+  }
 });

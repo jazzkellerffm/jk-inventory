@@ -1,3 +1,4 @@
+import { ticketDay } from "./ticket-weeks";
 import { packageSize } from "./entitlements";
 
 type Flag = boolean | string | null;
@@ -158,11 +159,13 @@ export function isValidAdmission(ticket: AdmissionTicket, eventId: string): bool
   return ticket.event_id === eventId && ticket.status === "valid" && !ticket.add_on_id;
 }
 
-export function isPublicOccurrence(event: AvailabilityEvent, now: number): boolean {
+export function isPublicOccurrence(event: AvailabilityEvent, now: number, includeOngoing = false): boolean {
   // Fail closed on missing visibility data. The event series ID is not a public occurrence ID.
   return /^ev_\d+$/.test(event.id) && ["published", "close_sales", "sales_closed"].includes(event.status)
     && no(event.hidden) && no(event.private) && (event.access_code === null || event.access_code === "")
-    && Number.isFinite(event.start?.unix) && event.start.unix >= now;
+    && Number.isFinite(event.start?.unix) && Math.abs(event.start.unix) <= 8.64e12
+    && (event.start.unix >= now || (includeOngoing && ticketDay(event.start.unix) === ticketDay(now)
+      && (event.end?.unix == null || event.end.unix > now)));
 }
 
 // A false tickets_available flag by itself is not proof of a manually closed sale or Sold Out.

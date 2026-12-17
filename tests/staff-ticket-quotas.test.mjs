@@ -107,7 +107,11 @@ test('Staff feed includes group advisory from existing snapshot, refreshes after
 test('existing champagne Sold out pill takes precedence; quota disclosure has keyboard-native button and event-specific Service & Door navigation',()=>{
   const ui=readFileSync(new URL('../components/staff/ticket-sales.tsx',import.meta.url),'utf8');
   const css=readFileSync(new URL('../app/staff/staff.css',import.meta.url),'utf8');
-  assert.match(ui,/n\.soldOut && <small className="sold-out-pill">Sold out<\/small>/);
+  assert.match(ui,/n\.soldOut && \(n\.packageMix && state !== "unavailable"\s*\? <button type="button" className="quota-pill sold-out-pill" aria-expanded=[\s\S]*?>Sold out<ChevronDown size=\{12\}/);
+  assert.match(ui,/<small className="quota-pill sold-out-pill sold-out-static">Sold out<\/small>/);
+  assert.match(ui,/!n\.soldOut && !n\.quota && n\.packageMix && state !== "unavailable" && <button type="button" className="quota-pill package-mix-toggle"/);
+  assert.doesNotMatch(ui,/\(n\.soldOut \|\| !n\.quota\) && n\.packageMix && state !== "unavailable" && <button/);
+  assert.match(ui,/\(n\.soldOut \|\| !n\.quota\) && n\.packageMix && state !== "unavailable" && openQuota===n\.id && <div className="quota-details"/);
   assert.match(ui,/!n\.soldOut && n\.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded=/);
   assert.match(css,/\.sold-out-pill\s*\{[^}]*background:#f2e8ce;/);
   assert.match(ui,/Pakete, keine Sitzplätze/);

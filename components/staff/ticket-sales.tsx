@@ -29,6 +29,12 @@ const demoPackages = [
   ["VIP", [4]],
 ] as const;
 const demoBookedLabels=demoPackages.flatMap(([label,sizes])=>sizes.map(size=>label+" "+size+" Guests"));
+const demoSoldOutLabels = [
+  ...Array(8).fill("Club 2 Guests"), "Club 4 Guests", "Club 4 Guests",
+  ...Array(6).fill("Club PLUS 2 Guests"), "Club PLUS 3 Guests", "Club PLUS 3 Guests",
+  ...Array(3).fill("Premium 2 Guests"), "Premium 4 Guests", "Premium 4 Guests",
+  "VIP 4 Guests",
+];
 const demoGroupMix=(label:string)=>summarizePackageSizes(demoBookedLabels.filter(t=>t.startsWith(label+" ") && (label!=="Club"||!t.startsWith("Club PLUS"))));
 const demo: TicketFeed = {ticketActivity: {
   asOf: 1794859200,
@@ -44,7 +50,7 @@ const demo: TicketFeed = {ticketActivity: {
   {id:"demo-d",at:1794846900,lines:[{ticket:"Club Plus · 3 Gäste",event:"Friday Quartet",date:"2026-11-20"}]},
 ]},monthlyGuests:{count:812,unknownPackages:0},monthlyNights:{soldOut:2,busy:4,half:3,quiet:1,unclear:0},foodPreorders:2,asOf:1794859200,monthlyCategories:{Club:164,"Club Plus":83,Premium:62,VIP:8,"Worldstar VIP":2,"Weitere Tickets":0},monthlyTables:{vip:8,worldstar:2},nights:Array.from({length:4},(_,week)=>["Jazz Jam Session","New York Jazz Bar","Friday Quartet","Saturday Trio","Swingin’ Sunday"].map((name,i)=>({
   soldOut:week===0 && i===4,id:String(week*5+i),name,start:1795028400+(week*7+i)*86400,guests:[26,18,42,52,60][i],recent:[4,2,8,5,0][i],drinks:[12,6,18,24,20][i],unknown:0,
-  packageMix:week===0 && i===3 ? serviceTicketSummary(demoBookedLabels) : undefined,
+  packageMix:week===0 && i===3 ? serviceTicketSummary(demoBookedLabels) : week===0 && i===4 ? serviceTicketSummary(demoSoldOutLabels) : undefined,
   quota:week===0 && i===3 ? {label:"Nur Premium",eventRemaining:null,groups:[
     {id:"demo-club",label:"Club",mix:demoGroupMix("Club"),booked:10,capacity:10,remaining:0},
     {id:"demo-plus",label:"Club PLUS",mix:demoGroupMix("Club PLUS"),booked:5,capacity:5,remaining:0},
@@ -124,7 +130,9 @@ export function TicketSales({example,feed,state,refreshing,week,setWeek}:Props &
     {state === "unavailable" && <p role="status">Ticket Tailor ist gerade nicht erreichbar.</p>}
     {!feed && state === "loading" ? <TicketLoader label="Ticketverkauf wird geladen"/> : nights.length ? <>
       <ul className="ticket-chart">{nights.map(n => <li key={n.id} className="ticket-night">
-        <div className="ticket-event"><b>{date.format(n.start * 1000)}{n.soldOut && <small className="sold-out-pill">Sold out</small>}{!n.soldOut && n.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>{n.quota.label}<ChevronDown size={12} aria-hidden="true"/></button>}{(n.soldOut || !n.quota) && n.packageMix && state !== "unavailable" && <button type="button" className="quota-pill package-mix-toggle" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>Pakete<ChevronDown size={12} aria-hidden="true"/></button>}</b><span>{n.name}</span></div>
+        <div className="ticket-event"><b>{date.format(n.start * 1000)}{n.soldOut && (n.packageMix && state !== "unavailable"
+          ? <button type="button" className="quota-pill sold-out-pill" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>Sold out<ChevronDown size={12} aria-hidden="true"/></button>
+          : <small className="quota-pill sold-out-pill sold-out-static">Sold out</small>)}{!n.soldOut && n.quota && state !== "unavailable" && <button type="button" className="quota-pill" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>{n.quota.label}<ChevronDown size={12} aria-hidden="true"/></button>}{!n.soldOut && !n.quota && n.packageMix && state !== "unavailable" && <button type="button" className="quota-pill package-mix-toggle" aria-expanded={openQuota===n.id} aria-controls={openQuota===n.id ? `quota-${n.id}` : undefined} onClick={()=>setOpenQuota(openQuota===n.id ? null : n.id)}>Pakete<ChevronDown size={12} aria-hidden="true"/></button>}</b><span>{n.name}</span></div>
         <div className="ticket-track" aria-hidden="true">
           <div className="ticket-fill" style={{width:100 * n.guests / scale + "%"}}>
             <i style={{width:(n.guests ? 100 * n.recent / n.guests : 0) + "%"}}/>

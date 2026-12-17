@@ -410,8 +410,9 @@
 @keyframes ticket-loading { to { background-position:100% 0; } }
 @media (prefers-reduced-motion:reduce) { .ticket-loader::before { animation:none; } }
 
-.sold-out-pill { display:inline-block; vertical-align:middle; transform:translateY(1px); margin-inline-start:.5rem; padding:calc(.15rem + 1px) .45rem calc(.15rem - 1px); border-radius:999px; background:#f2e8ce; color:#29443d; font-size:.68rem; line-height:1.2; white-space:nowrap; }
 .quota-pill { display:inline-flex; align-items:center; gap:3px; max-width:100%; min-height:25px; margin-inline-start:.5rem; padding:.2rem .5rem; border:0; border-radius:999px; background:#F3E1DF; color:#74453F; font:inherit; font-size:.73rem; font-weight:600; line-height:1.2; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
+.sold-out-pill { background:#f2e8ce; color:#29443d; }
+.sold-out-static { cursor:default; }
 .quota-pill svg { flex:none; transition:transform .15s ease; }
 .quota-pill[aria-expanded="true"] svg { transform:rotate(180deg); }
 .quota-pill:focus-visible, .quota-service:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }

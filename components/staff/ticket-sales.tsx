@@ -168,8 +168,10 @@ function QuotaDetails({quota,id,onOpenService}: {quota:TicketQuota; id:string; o
     {quota.eventRemaining !== null && <small>Gemeinsamer Eventrest: {quota.eventRemaining} {quota.eventRemaining===1 ? "Paket" : "Pakete"}. Gruppenreste nicht addieren.{!!quota.eventReserved && " · "+quota.eventReserved+" temporär blockiert"}</small>}
     <ul className="quota-groups">{quota.groups.map(g=>{
       const groupState=g.state ?? (g.remaining===0 ? 'exhausted' : 'available');
-      const Icon=groupState==='hidden' ? EyeOff : groupState==='reserved' ? ShoppingCart : groupState==='exhausted' ? CircleX : CircleCheck;
-      const statusText=groupState==='hidden' ? 'Ausgeblendet' : groupState==='reserved' ? 'Reserviert' : `${g.remaining} frei`;
+      const Icon=groupState==='hidden' ? EyeOff : groupState==='reserved' ? ShoppingCart
+        : groupState==='available' ? CircleCheck : CircleX;
+      const statusText=groupState==='hidden' ? 'Ausgeblendet' : groupState==='unavailable' ? 'Deaktiviert'
+        : groupState==='reserved' ? 'Reserviert' : `${g.remaining} frei`;
       const segments=quotaSegments(g);
       return <li key={g.id}>
         <div className="quota-group-line">

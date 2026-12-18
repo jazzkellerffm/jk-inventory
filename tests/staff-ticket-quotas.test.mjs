@@ -237,3 +237,52 @@ test('complete temporary and hidden states are staff-only; inconsistent counts f
  const p=event();p.ticket_types[0].quantity_in_baskets=-1;assert.equal(quota(p),null);
  const r=event();delete r.ticket_types[0].quantity_held;assert.equal(quota(r),null);
 });
+
+test('18 December: disabled Club PLUS alternatives keep bookings but contribute no stock',()=>{
+  const e=configuredEvent('2026-12-18',[
+    ['club','Club',10,[[6,2],[3,1],[1,1]]],
+    ['plus','Club PLUS',10,[[2,0],[6,2],[0,4,0,'unavailable'],[1,2,0,'unavailable']]],
+    ['premium','Premium',5,[[5,3],[0,4],[0,2]]],
+    ['vip','VIP Table',2,[[0,1],[1,1],[1,1],[0,2]]],
+  ]);
+  const q=quota(e);
+  assert.equal(q?.label,'Nur Club PLUS');
+  assert.deepEqual(q.groups.map(g=>[g.booked,g.remaining]),[[10,0],[9,1],[5,0],[2,0]]);
+  assert.equal(q.groups[1].state,'available');
+  assert.equal(isEventSoldOut(e,now),false);
+  // A larger cap still cannot expose the disabled 3- and 4-person stock.
+  e.ticket_groups[1].max_quantity=15;
+  assert.equal(quota(e).groups[1].remaining,2);
+  e.ticket_types[4].status='unavailable';
+  e.tickets_available='false';
+  assert.equal(quota(e).groups[1].remaining,0);
+  assert.equal(isEventSoldOut(e,now),false);
+  e.tickets_available='true';
+  assert.equal(quota(e),null);
+  e.ticket_types[4].status='on_sale';
+  assert.equal(quota(e).label,'Nur Club PLUS');
+  e.ticket_types[4].status='unknown';
+  assert.equal(quota(e),null);
+});
+
+test('inactive groups distinguish disabled types from hidden ones, including holds and reopening',()=>{
+  const e=configuredEvent('2026-12-18',[
+    ['club','Club',4,[[1,2,1,'unavailable',1],[0,2,0,'hidden']]],
+    ['vip','VIP',1,[[0,1,0,'hidden']]],
+  ],{tickets_available:false,total_holds:1});
+  const q=quota(e);
+  assert.equal(q.label,'Nicht im Verkauf');
+  assert.deepEqual(q.groups.map(g=>g.state),['unavailable','hidden']);
+  assert.equal(q.groups[0].remaining,0);
+  assert.equal(isEventSoldOut(e,now),false);
+  e.ticket_types[1].status='on_sale';
+  e.tickets_available=true;
+  const reopened=quota(e);
+  assert.equal(reopened.label,'Nur Club');
+  assert.equal(reopened.groups[0].remaining,1);
+  e.ticket_types[1].quantity=0;
+  e.ticket_types[1].quantity_total=0;
+  e.tickets_available=false;
+  assert.equal(quota(e).label,'Nicht buchbar');
+  assert.equal(isEventSoldOut(e,now),false);
+});

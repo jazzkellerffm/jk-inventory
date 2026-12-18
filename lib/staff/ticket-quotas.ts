@@ -2,7 +2,7 @@ import { isEventSoldOut, isOpenWindow, isPublicOccurrence, type AvailabilityEven
 
 import { summarizePackageSizes, validBookedPackages, type BookedPackageTicket, type PackageMix } from './service-ticket-summary';
 
-export type QuotaGroupState = 'available' | 'exhausted' | 'hidden' | 'reserved';
+export type QuotaGroupState = 'available' | 'exhausted' | 'hidden' | 'unavailable' | 'reserved';
 export type QuotaGroup = { mix?: PackageMix; state?: QuotaGroupState; inBaskets?: number; held?: number; id: string; label: string; booked: number; capacity: number | null; remaining: number };
 export type TicketQuota = { label: string; groups: QuotaGroup[]; eventRemaining: number | null; eventReserved?: number };
 
@@ -38,9 +38,10 @@ export function ticketQuota(event: AvailabilityEvent, now: number, tickets?: rea
   const types = new Map<string, NonNullable<AvailabilityEvent['ticket_types']>[number]>();
   let issuedTotal = 0, heldTotal = 0, basketsTotal = 0;
   for (const t of event.ticket_types) {
-    // Hidden GA types are known to be outside public sale; count their issued packages
-    // and reservations, but never offer their raw stock. Still fail closed on unsupported types/windows.
-    if (!t || !id(t.id) || types.has(t.id) || !id(t.group_id) || t.type !== 'GA' || (t.status !== 'on_sale' && t.status !== 'hidden')
+    // Hidden and unavailable types still consume the shared cap through bookings
+    // and reservations. Only on_sale types contribute stock below.
+    if (!t || !id(t.id) || types.has(t.id) || !id(t.group_id) || t.type !== 'GA'
+      || (t.status !== 'on_sale' && t.status !== 'hidden' && t.status !== 'unavailable')
       || !empty(t.access_code) || !isOpenWindow(t.hide_until, t.hide_after, now)
       || (t.min_per_order !== null && t.min_per_order !== 1)
       || (t.max_per_order !== null && (!count(t.max_per_order) || t.max_per_order < 1))
@@ -68,7 +69,8 @@ export function ticketQuota(event: AvailabilityEvent, now: number, tickets?: rea
       || (g.min_per_order !== null && g.min_per_order !== 1)
       || (g.max_per_order !== null && (!count(g.max_per_order) || g.max_per_order < 1))) return null;
     groupIds.add(g.id);
-    let booked = 0, stock = 0, held = 0, inBaskets = 0, activeReserved = 0, hasOpen = false;
+    let booked = 0, stock = 0, held = 0, inBaskets = 0, activeReserved = 0;
+    let hasOpen = false, hasUnavailable = false;
     for (const typeId of g.ticket_ids) {
       const t = types.get(typeId);
       if (!t || t.group_id !== g.id || grouped.has(typeId)) return null;
@@ -76,6 +78,7 @@ export function ticketQuota(event: AvailabilityEvent, now: number, tickets?: rea
       booked += t.quantity_issued;
       held += t.quantity_held;
       inBaskets += t.quantity_in_baskets;
+      if (t.status === 'unavailable') hasUnavailable = true;
       if (t.status === 'on_sale') {
         hasOpen = true;
         stock += t.quantity;
@@ -92,7 +95,8 @@ export function ticketQuota(event: AvailabilityEvent, now: number, tickets?: rea
     const potentialStock = stock + activeReserved;
     const potentialGroup = g.max_quantity === null ? potentialStock : Math.min(potentialStock, Math.max(0, g.max_quantity - booked));
     const potential = eventCap === null ? potentialGroup : Math.min(potentialGroup, Math.max(0, eventCap - issuedTotal));
-    const state: QuotaGroupState = remaining > 0 ? 'available' : !hasOpen ? 'hidden' : potential > 0 ? 'reserved' : 'exhausted';
+    const state: QuotaGroupState = !hasOpen ? (hasUnavailable ? 'unavailable' : 'hidden')
+      : remaining > 0 ? 'available' : potential > 0 ? 'reserved' : 'exhausted';
     // Match the exact Ticket Tailor group by ticket type ID, not display names.
     const groupTickets = admissions?.filter(t=>t.ticket_type_id && g.ticket_ids.includes(t.ticket_type_id));
     const mix = groupTickets?.length === booked ? summarizePackageSizes(groupTickets.map(t=>t.description??'')) : undefined;
@@ -101,14 +105,16 @@ export function ticketQuota(event: AvailabilityEvent, now: number, tickets?: rea
   if (grouped.size !== types.size) return null;
 
   const available = groups.filter(g => g.remaining > 0);
+  const offSale = (g: QuotaGroup) => g.state === 'hidden' || g.state === 'unavailable';
   // Event-wide flag must agree with the computed stock. No misleading partial badge.
   if (yes(event.tickets_available) !== (available.length > 0)) return null;
   const label = available.length === groups.length ? 'Pakete'
     : available.length === 1 ? 'Nur ' + available[0].label
     : available.length > 1 ? 'Limited'
     : groups.some(g=>g.state==='reserved') ? 'Reserviert'
-    : groups.every(g=>g.state==='hidden') ? 'Nicht im Verkauf'
-    : groups.some(g=>g.state==='hidden') ? 'Nicht buchbar'
+    : groups.every(offSale) ? 'Nicht im Verkauf'
+    : groups.some(offSale) ? 'Nicht buchbar'
     : 'Kontingent voll';
   return { label, groups, eventRemaining, eventReserved };
 }
+

@@ -3,7 +3,7 @@ import type { CategoryPackageMix, PackageMix } from '@/lib/staff/service-ticket-
 export function PackagePills({mix}:{mix:PackageMix}) {
   if(!mix.tickets)return null;
   return <span className="package-mix-pills" aria-label="Gebuchte Paketgrößen">
-    {mix.packages.map(({size,count})=><span className="package-mix-pill" key={size} aria-label={count+' Pakete für '+size+' '+(size===1?'Gast':'Gäste')}><b>{count} ×</b> {size===1?'Einzel':size+'er'}</span>)}
+    {mix.packages.map(({size,count})=><span className="package-mix-pill" key={size} aria-label={count+(count===1?' Paket für ':' Pakete für ')+size+' '+(size===1?'Gast':'Gäste')}><b>{count} ×</b> {size}er</span>)}
     {mix.unknown>0&&<span className="package-mix-pill package-mix-unknown">{mix.unknown} unklar</span>}
   </span>;
 }

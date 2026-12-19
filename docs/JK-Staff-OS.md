@@ -501,3 +501,7 @@ Lucide CircleX in gedämpftem Rosé für erschöpfte Gruppen, CircleCheck in Sal
 - Staff OS berücksichtigt den Ticket-Tailor-Status `unavailable` einzelner Tickettypen. Bereits gebuchte Pakete, Reservierungen und Warenkörbe belasten weiterhin das gemeinsame Kontingent. Nur `on_sale` liefert buchbare Restmengen. Gruppen ohne aktive Variante erscheinen bei deaktivierten Typen als „Deaktiviert“, bei ausschließlich versteckten Typen als „Ausgeblendet“.
 - Beispiel vom 18.12. (ev_9440353) mit 58 Gästen. Club 10/10, Club PLUS 9/10, Premium 5/5, VIP 2/2. Trotz deaktivierter Dreier und Vierer bleibt ein Club-PLUS-Zweier buchbar. Anzeige „Nur Club PLUS“. Die Tests in `tests/staff-ticket-quotas.test.mjs` prüfen auch die Wiedereröffnung und widersprüchliche Daten.
 - Unbekannte Zustände behalten die bisherige Sicherheitsprüfung. Die Sold-out-Regeln und die öffentliche Verfügbarkeit bleiben unverändert. Kein Schreibzugriff auf Ticket Tailor.
+
+### 19.12.2026 · Kompakte Paketgrößen
+
+Die gemeinsamen Paketgrößen in Staff OS und Pricing Radar zeigen jetzt „1er“ neben „2er“, „3er“ und „4er“. Die Schriftgröße bleibt bei 11 px. Engere horizontale Abstände schaffen Platz für drei Paketgrößen neben Club PLUS und Premium. Bei Platzmangel dürfen die einzelnen Angaben weiterhin als Ganzes umbrechen. Buchungen und Verfügbarkeiten bleiben unverändert.

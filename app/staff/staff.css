@@ -917,10 +917,10 @@
 .cocktail-best-legend>span:last-child i { background:#a8c5b5; }
 
 /* Issued-package mix: same quiet outline pills in Service and Pricing Radar. */
-.quota-group-identity { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; }
+.quota-group-identity { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
 .quota-group-identity > .quota-group-name { flex:0 1 auto; }
 .package-mix-pills { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
-.package-mix-pill { display:inline-flex; align-items:center; gap:3px; white-space:nowrap; padding:2px 6px; border:1px solid #9EAEA4; border-radius:7px; color:#425C50; font-size:11px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
+.package-mix-pill { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; padding:2px 4px; border:1px solid #9EAEA4; border-radius:7px; color:#425C50; font-size:11px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
 .package-mix-pill > b { font-weight:600; }
 .package-mix-unknown { color:#8C5048; border-color:#CFA29A; }
 .package-mix-missing { flex-basis:100%; margin-left:25px; }
@@ -933,3 +933,8 @@
 .pricing-radar-list .package-mix-pill > b { display:inline; font-size:inherit; }
 /* Individual pills can wrap under the label only when the available width requires it. */
 .quota-group-identity > .package-mix-pills { display:contents; }
+@media (max-width:430px) {
+  .quota-group-line { column-gap:5px; }
+  .quota-group-identity .package-mix-pill { padding-inline:3px; }
+  .quota-group-status { padding-inline:6px; }
+}

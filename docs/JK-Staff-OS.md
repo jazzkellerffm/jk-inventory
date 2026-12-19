@@ -505,3 +505,5 @@ Lucide CircleX in gedämpftem Rosé für erschöpfte Gruppen, CircleCheck in Sal
 ### 19.12.2026 · Kompakte Paketgrößen
 
 Die gemeinsamen Paketgrößen in Staff OS und Pricing Radar zeigen jetzt „1er“ neben „2er“, „3er“ und „4er“. Die Schriftgröße bleibt bei 11 px. Engere horizontale Abstände schaffen Platz für drei Paketgrößen neben Club PLUS und Premium. Bei Platzmangel dürfen die einzelnen Angaben weiterhin als Ganzes umbrechen. Buchungen und Verfügbarkeiten bleiben unverändert.
+
+Die Paketgrößen haben eine salbeigraue Fläche (`#E1E7E2`) mit dunkelgrüner Schrift (`#344C41`) ohne sichtbaren Rand. Maße, Schriftgewichte und Umbrüche bleiben gleich. Die Warnung „unklar“ und die Verfügbarkeitsanzeigen behalten ihre eigenen Farben.

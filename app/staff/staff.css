@@ -916,13 +916,13 @@
 .cocktail-best-legend i { width:7px; height:7px; border-radius:50%; background:#d2a098; }
 .cocktail-best-legend>span:last-child i { background:#a8c5b5; }
 
-/* Issued-package mix: same quiet outline pills in Service and Pricing Radar. */
+/* Solid package sizes in Service and Pricing Radar. Keep the 1px inset for stable wrapping. */
 .quota-group-identity { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
 .quota-group-identity > .quota-group-name { flex:0 1 auto; }
 .package-mix-pills { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
-.package-mix-pill { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; padding:2px 4px; border:1px solid #9EAEA4; border-radius:7px; color:#425C50; font-size:11px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
+.package-mix-pill { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; padding:2px 4px; border:1px solid transparent; border-radius:7px; background:#E1E7E2; color:#344C41; font-size:11px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
 .package-mix-pill > b { font-weight:600; }
-.package-mix-unknown { color:#8C5048; border-color:#CFA29A; }
+.package-mix-unknown { background:transparent; color:#8C5048; border-color:#CFA29A; }
 .package-mix-missing { flex-basis:100%; margin-left:25px; }
 .package-mix-toggle { color:#42675a; background:transparent; border:1px solid #A9BDB1; }
 .package-mix-summary { display:grid; gap:5px; }

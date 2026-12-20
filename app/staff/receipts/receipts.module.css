@@ -20,3 +20,34 @@
 @media (prefers-reduced-motion:no-preference) { .spin { animation:rotate 1s linear infinite; } }
 @keyframes rotate { to { transform:rotate(360deg); } }
 @media (max-width:360px) { .card { padding:14px; } }
+
+.card .switch { background:var(--cream); min-height:44px; margin:12px auto 0; padding:4px; display:flex; border-radius:14px; }
+.card .switch button { min-height:38px; font-size:14px; padding:6px; border:0; border-radius:11px; background:transparent; color:var(--accent); }
+.card .switch button[aria-pressed=true] { background:var(--card); box-shadow:0 1px 5px #28463f21; }
+.switch + .primary { margin-top:14px; }
+.card .notice { margin-top:12px; font-size:14px; }
+.camera { position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:100%; margin:0; border:0; background:#10251f; color:#fffef9; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.camera[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.camera::backdrop { background:#10251f; }
+.camera button { width:auto; min-height:44px; padding:8px 14px; border:none; color:inherit; background:transparent; font-size:15px; }
+.camera button:focus-visible { outline-color:#78ffbd; }
+.cameraHead { position:relative; display:grid; place-items:center; min-height:56px; }
+.cameraHead button { position:absolute; left:4px; }
+.viewfinder { position:relative; background:#091510; display:grid; place-items:center; }
+.viewfinder video,.viewfinder svg { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.viewfinder svg { filter:drop-shadow(0 1px 2px #09291eaa); }
+.viewfinder [role=status] { position:relative; line-height:1.5; padding:20px; max-width:330px; }
+.guide { position:absolute; inset:9% 16%; border:2px dashed #fff9; border-radius:12px; }
+.controls { display:grid; justify-items:center; gap:9px; padding:14px 0 6px; }
+.controls [role=status] { display:flex; align-items:center; gap:6px; font-size:14px; }
+.controls .found { color:#91f5c2; }
+.controls .shutter { padding:0; width:68px; height:68px; border-radius:50%; background:#fffef9; box-shadow:inset 0 0 0 4px #10251f; border:3px solid #fffef9; }
+.controls .found + .shutter { background:#91f5c2; border-color:#91f5c2; }
+.controls .shutter:active { transform:scale(.94); }
+@media (orientation:landscape) and (max-height:560px) {
+  .camera[open] { grid-template-columns:1fr 170px; grid-template-rows:1fr; }
+  .cameraHead { position:absolute; left:0; top:0; z-index:1; }
+  .cameraHead strong { display:none; }
+  .cameraHead button { background:#10251f99; }
+  .controls { align-content:center; padding:8px; }
+}

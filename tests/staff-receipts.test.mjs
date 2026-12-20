@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { storeReceipt } from '../lib/staff/receipts.ts';
 import { maxReceiptBytes } from '../lib/staff/receipt-limits.ts';
+import { detectPaper, rectify } from '../app/staff/receipts/scan.ts';
 
 const target = 'https://hook.eu1.make.com/test-only';
 const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCABgACgBAREA/8QAFgABAQEAAAAAAAAAAAAAAAAAAAcF/8QALBABAAACBgcJAAAAAAAAAAAAABESAQIEBRMVAwcUGGal4wYIFhclMURhYv/aAAgBAQAAPwC/gCf6zNWfmNlfq+X7Bi/GxZ55P3VhCT790/3ZuLuW9U3ZuLuW9VoXF3eck7Q3Ze3inG2G16K04WXyzyV6K0scSmEYQjClcAAAAAAAAAAAAAAAAAf/2Q==','base64');
@@ -55,4 +56,44 @@ test('a queue acknowledgement, incorrect file, size mismatch, error or timeout c
     async(_,req)=>Response.json({...JSON.parse(req.body),stored:true,bytes:0})]) {
     assert.equal(await storeReceipt(jpeg,'image/jpeg',target,send),'unconfirmed');
   }
+});
+
+
+function fixture({background=36,partial=false,printed=true}={}) {
+  const width=300,height=400;
+  const data=new Uint8ClampedArray(width*height*4);
+  for (let y=0;y<height;y++) {
+    for(let x=0;x<width;x++) {
+      const paper=x>60-y*.06 && x<235+y*.04 && y>25+x*.06 && (partial || y<370-x*.03);
+      const ink=printed && x>78 && x<215 && ((y>100 && y<320 && y%16<4) ||
+        (y>338 && y<358 && x%5<2));
+      const i=(y*width+x)*4;
+      data.fill(paper ? ink ? 18 : 220 : background,i,i+3);
+      data[i+3]=255;
+    }
+  }
+  return {width,height,data};
+}
+
+test('skewed paper keeps the barcode and a margin after perspective correction',()=>{
+  const photo=fixture(), paper=detectPaper(photo);
+  assert.ok(paper);
+  for(const [i,[x,y]] of [[58,28],[236,39],[250,362],[38,369]].entries()){
+    assert.ok(Math.hypot(paper.corners[i].x-x,paper.corners[i].y-y)<5);
+  }
+  const scan=rectify(photo,paper);
+  assert.ok(scan && scan.width<photo.width && scan.height<photo.height);
+  const at=(x,y)=>scan.data[(y*scan.width+x)*4];
+  assert.ok(at(4,4)<80 && at(scan.width-4,scan.height-4)<80);
+  const ink=[];
+  for(let y=Math.floor(scan.height*.87);y<scan.height-17;y++){
+    for(let x=55;x<scan.width-55;x++)if(at(x,y)<85)ink.push(x);
+  }
+  assert.ok(ink.length>350);
+});
+
+test('missing edge, flat light surface, blank page and tiny image fall back to original',()=>{
+  for (const options of [{partial:true},{background:220},{printed:false}])
+    assert.equal(detectPaper(fixture(options)),undefined);
+  assert.equal(detectPaper({width:1,height:1,data:new Uint8ClampedArray(4)}),undefined);
 });

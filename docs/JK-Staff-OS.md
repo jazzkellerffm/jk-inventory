@@ -516,3 +516,9 @@ Unter Tools nach Inventory öffnet „Beleg hochladen“ die Seite `/staff/recei
 - `POST /api/staff/receipts` prüft Team-Sitzung, Ursprung, Typ und Größe. Nur Produktion hat `STAFF_RECEIPTS_WEBHOOK`. Keine Zugangsdaten ins Frontend, keine Originalnamen im Ziel. Tests in `tests/staff-receipts.test.mjs` verwenden ausschließlich simulierte Antworten.
 - Make-Szenario 9303437 „JKOS · Staff Receipts → AI INBOX“ speichert dieselbe PDF zunächst in `/Jazzkeller_Finance_OS/STAFF RECEIPTS` und dann direkt in `/Jazzkeller_Finance_OS/AI INBOX`. Die Dateikennung basiert auf dem PDF-Inhalt. Identische Wiederholungen verwenden denselben Pfad. Nach dem Verschieben durch Auto FIBU kann erneutes Senden eine neue Verarbeitung auslösen.
 - Erfolg erst bei passender Dateikennung und Größe in der Bestätigung des zweiten Dropbox-Uploads. Bei unbestätigtem Upload beide Eingänge prüfen. Das bestehende Szenario 7899511 übernimmt die spätere Verarbeitung. JK Receipts nimmt keine Buchung oder Zahlungszuordnung vor.
+
+### 20.12.2026 · Live-Scanner für JK Receipts
+
+„Beleg fotografieren“ öffnet nach Kamerafreigabe eine Live-Ansicht mit grünem Rahmen an den erkannten Papierkanten. Der Auslöser bleibt manuell. Bei fehlender Freigabe oder fehlender Browserunterstützung sind Handykamera und Dateiauswahl verfügbar. Beim Schließen oder Wechsel in den Hintergrund endet der Kamerazugriff.
+
+Die Kantensuche läuft lokal auf einer verkleinerten Kopie. Nach der Aufnahme oder Fotoauswahl erfolgt die Perspektivkorrektur mit Sicherheitsrand und leichter Tonwertkorrektur. Bei unklaren Kanten bleibt das vollständige Foto erhalten. In der Vorschau lässt sich zwischen Zuschnitt und Original wechseln. „Original“ bezeichnet das vollständige, für den Upload komprimierte Foto. Erst „Beleg senden“ übermittelt die ausgewählte Variante. PDFs umgehen den Scanner. Keine Änderung an Make, Dropbox-Ablage oder AI INBOX.

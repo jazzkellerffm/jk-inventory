@@ -97,3 +97,26 @@ test('missing edge, flat light surface, blank page and tiny image fall back to o
     assert.equal(detectPaper(fixture(options)),undefined);
   assert.equal(detectPaper({width:1,height:1,data:new Uint8ClampedArray(4)}),undefined);
 });
+
+test('narrow receipt moves across a reflective grid without losing the barcode', () => {
+  const width = 300, height = 400;
+  for (const left of [92, 111, 158]) {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const onPaper = x >= left && x < left + 58 && y >= 46 && y < 376;
+        const ink = x > left + 7 && x < left + 51 &&
+          ((y > 72 && y < 325 && y % 13 < 3) || (y > 333 && y < 358 && x % 4 < 2));
+        const grid = x % 21 < 2 || y % 21 < 2 ? 195 : (x % 21 - 11)**2 + (y % 21 - 11)**2 < 36 ? 8 : 66;
+        const i = (y * width + x) * 4;
+        data.fill(onPaper ? ink ? 55 : 148 : grid, i, i+3);
+        data[i+3] = 255;
+      }
+    }
+    const paper = detectPaper({width, height, data});
+    assert.ok(paper, 'paper should be recognised at x=' + left);
+    for (const [i, [x, y]] of [[left, 46], [left+58, 46], [left+58, 376], [left, 376]].entries()) {
+      assert.ok(Math.hypot(paper.corners[i].x-x, paper.corners[i].y-y) < 5);
+    }
+  }
+});

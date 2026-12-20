@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Camera, Check, FileText, Images, LoaderCircle, Upload } from 'lucide-react';
 import { maxReceiptBytes } from '@/lib/staff/receipt-limits';
+import type { Paper } from './scan';
 import { preparePhoto } from './photo';
 import { ReceiptCamera } from './camera';
 import styles from './receipts.module.css';
@@ -43,11 +44,11 @@ export function ReceiptUpload() {
     else camera.current?.click();
   }
 
-  async function photo(source: File | HTMLCanvasElement) {
+  async function photo(source: File | HTMLCanvasElement, outline?: Paper) {
     closeCamera();
     setPhase('reading');
     try {
-      const { original, scan } = await preparePhoto(source);
+      const { original, scan } = await preparePhoto(source, outline);
       setOriginal(false);
       setReceipt({
         data: original,

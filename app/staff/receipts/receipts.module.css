@@ -35,14 +35,13 @@
 .cameraHead button { position:absolute; left:4px; }
 .viewfinder { position:relative; background:#091510; display:grid; place-items:center; }
 .viewfinder video,.viewfinder svg { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
-.viewfinder svg { filter:drop-shadow(0 1px 2px #09291eaa); }
+.viewfinder svg { z-index:1; }
 .viewfinder [role=status] { position:relative; line-height:1.5; padding:20px; max-width:330px; }
-.guide { position:absolute; inset:9% 16%; border:2px dashed #fff9; border-radius:12px; }
 .controls { display:grid; justify-items:center; gap:9px; padding:14px 0 6px; }
 .controls [role=status] { display:flex; align-items:center; gap:6px; font-size:14px; }
-.controls .found { color:#91f5c2; }
+.controls .found { color:#83ffac; }
 .controls .shutter { padding:0; width:68px; height:68px; border-radius:50%; background:#fffef9; box-shadow:inset 0 0 0 4px #10251f; border:3px solid #fffef9; }
-.controls .found + .shutter { background:#91f5c2; border-color:#91f5c2; }
+.controls .found + .shutter { background:#83ffac; border-color:#83ffac; }
 .controls .shutter:active { transform:scale(.94); }
 @media (orientation:landscape) and (max-height:560px) {
   .camera[open] { grid-template-columns:1fr 170px; grid-template-rows:1fr; }

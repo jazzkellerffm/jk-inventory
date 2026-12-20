@@ -7,20 +7,26 @@ import type { Paper } from './scan';
 import styles from './receipts.module.css';
 
 type Props = {
-  onCapture: (frame: HTMLCanvasElement) => void;
+  onCapture: (frame: HTMLCanvasElement, outline?: Paper) => void;
   onClose: () => void;
   onNative: () => void;
 };
 
 export function ReceiptCamera({ onCapture, onClose, onNative }: Props) {
+  const frameInUse = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  // Pair the visible outline with the exact frame sampled for it.
+  const detected = useRef<{ frame: HTMLCanvasElement; outline: Paper; time: number } | null>(null);
   const [status, setStatus] = useState<'starting' | 'ready' | 'failed'>('starting');
   const [paper, setPaper] = useState<Paper>();
   useEffect(() => {
     const player = video.current!,
       modal = dialog.current!;
     const sample = document.createElement('canvas');
+    const frame = document.createElement('canvas');
+    const context = frame.getContext('2d', { alpha: false });
+
     let active = true;
     let timer: number | undefined;
     let stream: MediaStream | undefined;
@@ -30,6 +36,8 @@ export function ReceiptCamera({ onCapture, onClose, onNative }: Props) {
       stream?.getTracks().forEach((track) => track.stop());
       player.srcObject = null;
       sample.width = sample.height = 0;
+      if (detected.current?.frame === frame) detected.current = null;
+      if (!frameInUse.current) frame.width = frame.height = 0;
     }
     function failed() {
       if (!active) return;
@@ -39,15 +47,30 @@ export function ReceiptCamera({ onCapture, onClose, onNative }: Props) {
     }
     function inspect() {
       if (!active) return;
-      if (player.readyState >= 2 && player.videoWidth) {
+      if (frameInUse.current) return;
+      const start = performance.now();
+      let outline: Paper | undefined;
+      if (player.readyState >= 2 && player.videoWidth && player.videoHeight) {
         setStatus('ready');
         try {
-          setPaper(findPaper(player, sample));
+          if (context) {
+            const scale = Math.min(1, 2880 / Math.max(player.videoWidth, player.videoHeight));
+            const width = Math.round(player.videoWidth * scale),
+              height = Math.round(player.videoHeight * scale);
+            if (frame.width !== width || frame.height !== height) {
+              frame.width = width;
+              frame.height = height;
+            }
+            context.drawImage(player, 0, 0, width, height);
+            outline = findPaper(frame, sample);
+          }
         } catch {
-          setPaper(undefined);
+          /* The full photo is still available if inspection fails. */
         }
       }
-      timer = window.setTimeout(inspect, 175);
+      detected.current = outline ? { frame, outline, time: start } : null;
+      setPaper(outline);
+      timer = window.setTimeout(inspect, Math.max(32, 100 - (performance.now() - start)));
     }
     async function start() {
       try {
@@ -91,6 +114,12 @@ export function ReceiptCamera({ onCapture, onClose, onNative }: Props) {
   function capture() {
     const player = video.current;
     if (!player?.videoWidth || !player.videoHeight || player.readyState < 2) return;
+    const match = detected.current;
+    if (match && match.outline === paper && performance.now() - match.time < 250) {
+      frameInUse.current = true;
+      onCapture(match.frame, match.outline);
+      return;
+    }
     const frame = document.createElement('canvas');
     const scale = Math.min(1, 2880 / Math.max(player.videoWidth, player.videoHeight));
     frame.width = Math.round(player.videoWidth * scale);
@@ -106,6 +135,7 @@ export function ReceiptCamera({ onCapture, onClose, onNative }: Props) {
     }
   }
 
+  const points = paper?.corners.map((p) => p.x + ',' + p.y).join(' ');
   return (
     <dialog className={styles.camera} ref={dialog} onCancel={onClose} aria-label="Beleg fotografieren">
       <div className={styles.cameraHead}>
@@ -116,28 +146,35 @@ export function ReceiptCamera({ onCapture, onClose, onNative }: Props) {
       </div>
       <div className={styles.viewfinder}>
         <video ref={video} muted playsInline autoPlay aria-label="Kamerabild" />
-        {status === 'ready' &&
-          (paper ? (
-            <svg
-              viewBox={`0 0 ${paper.width} ${paper.height}`}
-              preserveAspectRatio="xMidYMid meet"
-              aria-hidden
-            >
-              <polygon
-                points={paper.corners.map((p) => `${p.x},${p.y}`).join(' ')}
-                fill="none"
-                stroke="#78ffbd"
-                strokeWidth="2.5"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-              {paper.corners.map(({ x, y }, i) => (
-                <circle key={i} cx={x} cy={y} r={3.6} fill="#78ffbd" stroke="#174736" />
-              ))}
-            </svg>
-          ) : (
-            <div className={styles.guide} aria-hidden />
-          ))}
+        {status === 'ready' && paper && (
+          <svg viewBox={`0 0 ${paper.width} ${paper.height}`} preserveAspectRatio="xMidYMid meet" aria-hidden>
+            <path
+              fill="#071c18"
+              fillOpacity=".34"
+              fillRule="evenodd"
+              d={`M0 0H${paper.width}V${paper.height}H0Z M${points}Z`}
+            />
+            <polygon
+              points={points}
+              fill="none"
+              stroke="#103f32"
+              strokeWidth="6"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            <polygon
+              points={points}
+              fill="none"
+              stroke="#83ffac"
+              strokeWidth="3.5"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            {paper.corners.map(({ x, y }, i) => (
+              <circle key={i} cx={x} cy={y} r={4.6} fill="#83ffac" stroke="#103f32" strokeWidth="1.5" />
+            ))}
+          </svg>
+        )}
         {status !== 'ready' && (
           <div role="status">
             {status === 'starting'

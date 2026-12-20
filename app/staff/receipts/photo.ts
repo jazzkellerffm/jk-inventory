@@ -1,4 +1,4 @@
-import { detectPaper, rectify } from './scan';
+import { detectPaper, rectify, type Paper } from './scan';
 import { maxPhotoBytes } from '@/lib/staff/receipt-limits';
 
 async function decode(blob: Blob) {
@@ -37,8 +37,8 @@ async function encode(canvas: HTMLCanvasElement, quality = 0.9) {
   if (photo && photo.size > 0 && photo.size <= maxPhotoBytes) return photo;
 }
 
-async function correct(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
-  const paper = findPaper(canvas, document.createElement('canvas'));
+async function correct(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, outline?: Paper) {
+  const paper = outline ?? findPaper(canvas, document.createElement('canvas'));
   if (!paper) return;
   const result = rectify(ctx.getImageData(0, 0, canvas.width, canvas.height), paper);
   if (!result) return;
@@ -48,8 +48,8 @@ async function correct(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D)
   return (await encode(canvas)) ?? encode(canvas, 0.78);
 }
 
-// Decode the whole frame only on capture. Raw frames never leave the device.
-export async function preparePhoto(file: File | HTMLCanvasElement): Promise<Photo> {
+// Only the selected, re-encoded image is uploaded after review.
+export async function preparePhoto(file: File | HTMLCanvasElement, outline?: Paper): Promise<Photo> {
   let img: HTMLImageElement | HTMLCanvasElement;
   if (file instanceof HTMLCanvasElement) img = file;
   else {
@@ -78,7 +78,7 @@ export async function preparePhoto(file: File | HTMLCanvasElement): Promise<Phot
       const original = await encode(canvas);
       if (!original) continue;
       try {
-        return { original, scan: await correct(canvas, ctx) };
+        return { original, scan: await correct(canvas, ctx, outline) };
       } catch {
         return { original };
       }

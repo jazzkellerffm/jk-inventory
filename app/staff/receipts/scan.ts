@@ -16,42 +16,63 @@ function at(line: Line, t: number) {
 
 // Prefer a continuous step into a flat paper margin over a row of dark letters.
 // Use absolute contrast so reflections can change polarity along the same edge.
-function side(luma: Uint8Array, width: number, height: number, vertical: boolean, sign: number) {
+function side(
+  luma: Uint8Array,
+  width: number,
+  height: number,
+  vertical: boolean,
+  sign: number,
+  rails?: [Line, Line],
+  opposite?: Line,
+) {
   const size = vertical ? width : height,
     length = vertical ? height : width;
   const step = sign * (vertical ? 1 : width);
+  const positions = new Int32Array(size * length);
+  let used = 0;
   const evidence = new Uint8Array(size * length);
   for (let t = 0; t < length; t++) {
     for (let p = 8; p < size - 8; p++) {
+      if (rails && (t < at(rails[0], p) + 1 || t > at(rails[1], p) - 1)) continue;
       const i = vertical ? t * width + p : p * width + t;
       const inside = luma[i + 2 * step],
         outside = luma[i - 2 * step];
       const contrast = Math.abs(inside - outside);
-      if (inside < 70 || contrast < 16) continue;
+      if (inside < 62 || contrast < 13) continue;
       const inner = luma[i + 5 * step],
         outer = luma[i - 5 * step];
       if (Math.abs(inside - inner) > 24 || (inner - outer) * Math.sign(inside - outside) < 12) continue;
       const far = luma[i - 8 * step];
-      if ((inner - far) * Math.sign(inside - outside) < 10) continue;
+      if (!rails && (inner - far) * Math.sign(inside - outside) < 8) continue;
+      const stride = vertical ? width : 1;
+      if (t >= 2 && t < length - 2) {
+        const along = i + 3 * step;
+        if (Math.abs(luma[along - 2 * stride] - luma[along + 2 * stride]) > 35) continue;
+      }
+      positions[used++] = t * size + p;
       const sharpness = Math.abs(luma[i + step] - luma[i - step]);
       evidence[t * size + p] = Math.min(42, contrast) + Math.min(42, sharpness);
     }
   }
 
   let best: Line = { slope: 0, offset: 0, score: 0 };
-  // Vote on lines through each half of the frame. Limit slope to about 26°.
+  const scores = new Uint16Array(size);
+  // Vote only at edge pixels. Allow off-centre receipts and slopes up to 26°.
   for (let tilt = -48; tilt <= 48; tilt += 1) {
     const slope = tilt / 96;
-    const scores = new Uint16Array(size);
-    for (let t = 0; t < length; t++) {
-      const shift = Math.round(slope * (t - length / 2));
-      const begin = Math.max(6, sign > 0 ? shift : Math.ceil(size * 0.54) + shift);
-      const end = Math.min(size - 6, sign > 0 ? Math.floor(size * 0.46) + shift : size + shift);
-      for (let p = begin; p < end; p++) scores[p - shift] += evidence[t * size + p];
+    if (!used) break;
+    scores.fill(0);
+    for (let n = 0; n < used; n++) {
+      const index = positions[n],
+        t = (index / size) | 0;
+      const p = index - t * size - Math.round(slope * (t - length / 2));
+      if (p >= 0 && p < size) scores[p] += evidence[index];
     }
     for (let p = 1; p < size - 1; p++) {
+      if ((sign > 0 ? p : size - p) > size * 0.69) continue;
+      if (opposite && sign * (at(opposite, length / 2) - p) < size * 0.116) continue;
       const depth = (sign > 0 ? p : size - p) / size;
-      const score = (scores[p] + 0.5 * (scores[p - 1] + scores[p + 1])) * (1 - 1.45 * depth);
+      const score = (scores[p] + 0.5 * (scores[p - 1] + scores[p + 1])) * (1 - (rails ? 1.2 : 0.78) * depth);
       if (score > best.score) best = { slope, offset: p - (slope * length) / 2, score };
     }
   }
@@ -65,7 +86,7 @@ function side(luma: Uint8Array, width: number, height: number, vertical: boolean
       if (value) count++;
       strength += value;
     }
-    return count / (to - from) >= 0.46 && strength / (to - from) >= 26;
+    return count / (to - from) >= (rails ? 0.32 : 0.4) && strength / (to - from) >= (rails ? 17 : 22);
   }
   return { ...best, support };
 }
@@ -81,10 +102,31 @@ export function detectPaper({ data, width: w, height: h }: Pixels): Paper | unde
   for (let i = 0; i < gray.length; i++) {
     gray[i] = (data[4 * i] * 3 + data[4 * i + 1] * 6 + data[4 * i + 2]) / 10;
   }
-  const left = side(gray, w, h, true, 1),
+  let left = side(gray, w, h, true, 1),
     right = side(gray, w, h, true, -1);
-  const top = side(gray, w, h, false, 1),
+  let top = side(gray, w, h, false, 1),
     bottom = side(gray, w, h, false, -1);
+  // A sharp reflection can win both votes. Keep the stronger side and
+  // search again for the other edge, requiring space for the paper.
+  if ((left.score || right.score) && at(right, h / 2) - at(left, h / 2) < w * 0.116) {
+    if (left.score < right.score) left = side(gray, w, h, true, 1, undefined, right);
+    else right = side(gray, w, h, true, -1, undefined, left);
+  }
+  if ((top.score || bottom.score) && at(bottom, w / 2) - at(top, w / 2) < h * 0.116) {
+    if (top.score < bottom.score) top = side(gray, w, h, false, 1, undefined, bottom);
+    else bottom = side(gray, w, h, false, -1, undefined, top);
+  }
+  // A long thin till slip may cover only a fraction of a busy counter.
+  // Search for its short edges inside the strip between the two long ones.
+  const spanX = at(right, h / 2) - at(left, h / 2),
+    spanY = at(bottom, w / 2) - at(top, w / 2);
+  if (spanX > 0 && spanX < h * 0.48 && left.score + right.score > top.score + bottom.score) {
+    top = side(gray, w, h, false, 1, [left, right]);
+    bottom = side(gray, w, h, false, -1, [left, right]);
+  } else if (spanY > 0 && spanY < w * 0.48 && top.score + bottom.score > left.score + right.score) {
+    left = side(gray, w, h, true, 1, [top, bottom]);
+    right = side(gray, w, h, true, -1, [top, bottom]);
+  }
   const a = cross(left, top),
     b = cross(right, top),
     c = cross(right, bottom),
@@ -94,9 +136,9 @@ export function detectPaper({ data, width: w, height: h }: Pixels): Paper | unde
   const widths = [b.x - a.x, c.x - d.x],
     heights = [d.y - a.y, c.y - b.y];
   if (
-    Math.min(...widths) < w * 0.23 ||
-    Math.min(...heights) < h * 0.23 ||
-    Math.min(...widths) * Math.min(...heights) < 0.16 * w * h ||
+    Math.min(...widths) < w * 0.116 ||
+    Math.min(...heights) < h * 0.116 ||
+    Math.min(...widths) * Math.min(...heights) < 0.068 * w * h ||
     Math.abs(left.slope - right.slope) > 0.25 ||
     Math.abs(top.slope - bottom.slope) > 0.25 ||
     Math.abs(left.slope + right.slope + top.slope + bottom.slope) > 0.6
@@ -123,9 +165,9 @@ export function detectPaper({ data, width: w, height: h }: Pixels): Paper | unde
   const white = percentile(0.9);
   if (
     !values.length ||
-    percentile(0.5) < 98 ||
+    percentile(0.5) < 78 ||
     white - percentile(0.5) > 60 ||
-    percentile(0.5) - percentile(0.02) < 32
+    percentile(0.5) - percentile(0.012) < 24
   )
     return;
   return { corners, width: w, height: h, white };

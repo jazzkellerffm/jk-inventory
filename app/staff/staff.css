@@ -938,3 +938,5 @@
   .quota-group-identity .package-mix-pill { padding-inline:3px; }
   .quota-group-status { padding-inline:6px; }
 }
+
+.staff-tile[data-tool="receipts"] .staff-tile-icon { background:var(--cream); }

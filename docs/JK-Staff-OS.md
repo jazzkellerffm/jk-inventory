@@ -507,3 +507,12 @@ Lucide CircleX in gedämpftem Rosé für erschöpfte Gruppen, CircleCheck in Sal
 Die gemeinsamen Paketgrößen in Staff OS und Pricing Radar zeigen jetzt „1er“ neben „2er“, „3er“ und „4er“. Die Schriftgröße bleibt bei 11 px. Engere horizontale Abstände schaffen Platz für drei Paketgrößen neben Club PLUS und Premium. Bei Platzmangel dürfen die einzelnen Angaben weiterhin als Ganzes umbrechen. Buchungen und Verfügbarkeiten bleiben unverändert.
 
 Die Paketgrößen haben eine salbeigraue Fläche (`#E1E7E2`) mit dunkelgrüner Schrift (`#344C41`) ohne sichtbaren Rand. Maße, Schriftgewichte und Umbrüche bleiben gleich. Die Warnung „unklar“ und die Verfügbarkeitsanzeigen behalten ihre eigenen Farben.
+
+### 20.12.2026 · JK Receipts
+
+Unter Tools nach Inventory öffnet „Beleg hochladen“ die Seite `/staff/receipts`. Der Direktlink lässt sich mit dem JK-Receipts-Icon auf dem Handy speichern. Es gilt der vorhandene Teamzugang. Beim Anmelden über den Direktlink geht es zurück zum Upload. Keine Namensauswahl, keine Zusatzfelder, kein Zugriff auf Ordner oder frühere Belege. Die Demo zeigt das Modul nicht.
+
+- Kamera oder Foto/PDF wählen, prüfen und senden. Der Browser bereitet Fotos bis 32 MB als ausgerichtetes JPEG vor, bei Bedarf mit lokalem HEIC-Decoder. Der Server verpackt das Foto als PDF. Lesbare PDF-Dateien ohne Passwort bis 3,5 MB bleiben bytegleich. Die Grenze berücksichtigt die Base64-Übertragung an Make.
+- `POST /api/staff/receipts` prüft Team-Sitzung, Ursprung, Typ und Größe. Nur Produktion hat `STAFF_RECEIPTS_WEBHOOK`. Keine Zugangsdaten ins Frontend, keine Originalnamen im Ziel. Tests in `tests/staff-receipts.test.mjs` verwenden ausschließlich simulierte Antworten.
+- Make-Szenario 9303437 „JKOS · Staff Receipts → AI INBOX“ speichert dieselbe PDF zunächst in `/Jazzkeller_Finance_OS/STAFF RECEIPTS` und dann direkt in `/Jazzkeller_Finance_OS/AI INBOX`. Die Dateikennung basiert auf dem PDF-Inhalt. Identische Wiederholungen verwenden denselben Pfad. Nach dem Verschieben durch Auto FIBU kann erneutes Senden eine neue Verarbeitung auslösen.
+- Erfolg erst bei passender Dateikennung und Größe in der Bestätigung des zweiten Dropbox-Uploads. Bei unbestätigtem Upload beide Eingänge prüfen. Das bestehende Szenario 7899511 übernimmt die spätere Verarbeitung. JK Receipts nimmt keine Buchung oder Zahlungszuordnung vor.

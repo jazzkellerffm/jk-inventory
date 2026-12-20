@@ -1,0 +1,22 @@
+.page { max-width:500px; margin:auto; padding:0 18px calc(24px + env(safe-area-inset-bottom)); }
+.top, .top a, .card button, .pdf { display:flex; align-items:center; }
+.top { justify-content:space-between; min-height:72px; font-size:14px; color:var(--muted); }
+.top a { gap:3px; min-height:44px; margin-left:-5px; font-weight:600; color:var(--accent); text-decoration:none; }
+.card { border:1px solid var(--line); border-radius:26px; background:var(--card); padding:22px; text-align:center; }
+.art { display:grid; place-items:center; background:radial-gradient(ellipse at 40% 40%,#faf4e5,var(--cream)); border-radius:18px; margin-bottom:26px; }
+.art img { width:clamp(150px,28svh,240px); height:auto; max-width:100%; }
+.card h1 { font-family:var(--staff-display),sans-serif; font-size:clamp(27px,7vw,34px); font-weight:700; line-height:1.13; margin:4px 0 10px; text-wrap:balance; }
+.card p { font-size:15px; color:var(--muted); line-height:1.4; margin:0; }
+.card button { width:100%; min-height:54px; padding:13px 10px; gap:9px; justify-content:center; font:inherit; font-weight:600; line-height:1.2; border-radius:16px; }
+.card button:disabled { opacity:.7; cursor:wait; }
+.card button:active:not(:disabled) { transform:scale(.99); }
+.primary { background:var(--accent); color:#fffef9; margin-top:24px; }
+.secondary { margin-top:10px; background:#e1e7e2; color:#344c41; }
+.card h1 + .secondary { margin-top:28px; }
+.preview { width:100%; height:clamp(175px,44svh,450px); object-fit:contain; margin:20px auto 0; border-radius:12px; background:#f7f7f4; }
+.pdf { flex-direction:column; gap:12px; padding:24px 12px; background:var(--cream); border-radius:16px; margin-top:20px; overflow-wrap:anywhere; }
+.success { width:98px; height:98px; margin:22px auto 26px; border-radius:50%; background:#dfede6; color:#315b49; display:grid; place-items:center; }
+.card .error { background:#f3e1df; color:#74453f; margin-top:14px; padding:12px; border-radius:12px; }
+@media (prefers-reduced-motion:no-preference) { .spin { animation:rotate 1s linear infinite; } }
+@keyframes rotate { to { transform:rotate(360deg); } }
+@media (max-width:360px) { .card { padding:14px; } }

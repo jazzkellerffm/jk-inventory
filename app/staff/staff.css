@@ -940,3 +940,11 @@
 }
 
 .staff-tile[data-tool="receipts"] .staff-tile-icon { background:var(--cream); }
+
+
+/* JKOS display figures use Gustavo's native tabular zero. */
+.admin-total strong, .admin-evening-guests strong, .admin-evening-total dd,
+.admin-evening-sources dd, .admin-evening-bar strong, .admin-history-selection strong,
+.cocktail-counter-number strong, .food-preorder-count {
+  font-variant-numeric: tabular-nums;
+}

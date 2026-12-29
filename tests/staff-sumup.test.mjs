@@ -490,17 +490,23 @@ test('cocktail bundles count actual glasses in workload and do not inflate ordin
  assert.equal(prepWeight('2 x Margarita Classic',['Bar Snacks']),0);
 });
 
-test('monthly public favourite exposes only the first combined drink and the service month', async () => {
-  const { publicCocktail } = await import('../lib/staff/public-cocktail.ts');
+test('monthly favourites share only three names in Staff order and the service month', async () => {
+  const { publicCocktails } = await import('../lib/staff/public-cocktail.ts');
   const { mergeCocktails } = await import('../lib/staff/cocktail-products.ts');
   const products = mergeCocktails([
     { id: 'the-artist', name: 'The Artist', quantity: 5 },
     { id: 'frankfurt-sour', name: 'Frankfurt Sour', quantity: 2 },
+    { id: 'paloma', name: 'Paloma', quantity: 2 },
+    { id: 'purple-rain', name: 'Purple Rain', quantity: 1 },
   ], [{ id: 'frankfurt-sour', name: 'Frankfurt Sour', quantity: 3 }]);
-  const feed = { asOf: '2027-01-01T01:59:59Z', incomplete: 0, products, totalQuantity: 10 };
-  assert.deepEqual(publicCocktail(feed, '2026-12'), { month: '2026-12', name: 'Frankfurt Sour' });
-  assert.equal(publicCocktail(feed, '2027-01'), null);
-  assert.equal(publicCocktail({ ...feed, asOf: '2027-01-01T02:00:00Z' }, '2026-12'), null);
-  assert.equal(publicCocktail({ ...feed, incomplete: 1 }, '2026-12'), null);
-  assert.equal(publicCocktail({ ...feed, products: [] }, '2026-12'), null);
+  const feed = { asOf: '2027-01-01T01:59:59Z', incomplete: 0, products, totalQuantity: 13 };
+  assert.deepEqual(publicCocktails(feed, '2026-12'), {
+    month: '2026-12', names: ['Frankfurt Sour', 'The Artist', 'Paloma'],
+  });
+  assert.deepEqual(publicCocktails({ ...feed, products: products.slice(0, 1), totalQuantity: 5 }, '2026-12'),
+    { month: '2026-12', names: ['Frankfurt Sour'] });
+  assert.equal(publicCocktails(feed, '2027-01'), null);
+  assert.equal(publicCocktails({ ...feed, asOf: '2027-01-01T02:00:00Z' }, '2026-12'), null);
+  assert.equal(publicCocktails({ ...feed, incomplete: 1 }, '2026-12'), null);
+  assert.equal(publicCocktails({ ...feed, products: [] }, '2026-12'), null);
 });

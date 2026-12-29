@@ -27,15 +27,17 @@ const readCached = unstable_cache(async (month: string) => {
   });
   pending = { month, result };
   return result;
-}, ["public-cocktail-favourites-v2"], { revalidate: 4 * 60 * 60 });
+}, ["public-cocktail-favourites-v3"], { revalidate: 4 * 60 * 60 });
 
-export async function GET() {
+export async function GET(request: Request) {
   const month = serviceDate(Date.now()).slice(0, 7);
   const favourites = await readCached(month);
   if (!favourites || favourites.month !== serviceDate(Date.now()).slice(0, 7)) {
     return new Response(null, { status: 204 });
   }
-  return Response.json(favourites, {
+  // Both surfaces share a single monthly read. Existing guests get three names by default.
+  const limit = new URL(request.url).searchParams.get("limit") === "5" ? 5 : 3;
+  return Response.json({ month, names: favourites.names.slice(0, limit) }, {
     headers: {
       "Cache-Control": "public, max-age=0, must-revalidate",
       "Vercel-CDN-Cache-Control": "public, s-maxage=600",

@@ -490,7 +490,7 @@ test('cocktail bundles count actual glasses in workload and do not inflate ordin
  assert.equal(prepWeight('2 x Margarita Classic',['Bar Snacks']),0);
 });
 
-test('monthly favourites share only three names in Staff order and the service month', async () => {
+test('monthly favourites share at most five names in Staff order and the service month', async () => {
   const { publicCocktails } = await import('../lib/staff/public-cocktail.ts');
   const { mergeCocktails } = await import('../lib/staff/cocktail-products.ts');
   const products = mergeCocktails([
@@ -498,10 +498,12 @@ test('monthly favourites share only three names in Staff order and the service m
     { id: 'frankfurt-sour', name: 'Frankfurt Sour', quantity: 2 },
     { id: 'paloma', name: 'Paloma', quantity: 2 },
     { id: 'purple-rain', name: 'Purple Rain', quantity: 1 },
+    { id: 'pisco-sour', name: 'Pisco Sour', quantity: 1 },
+    { id: 'velvet-martini', name: 'Velvet Martini', quantity: 1 },
   ], [{ id: 'frankfurt-sour', name: 'Frankfurt Sour', quantity: 3 }]);
-  const feed = { asOf: '2027-01-01T01:59:59Z', incomplete: 0, products, totalQuantity: 13 };
+  const feed = { asOf: '2027-01-01T01:59:59Z', incomplete: 0, products, totalQuantity: 15 };
   assert.deepEqual(publicCocktails(feed, '2026-12'), {
-    month: '2026-12', names: ['Frankfurt Sour', 'The Artist', 'Paloma'],
+    month: '2026-12', names: ['Frankfurt Sour', 'The Artist', 'Paloma', 'Pisco Sour', 'Purple Rain'],
   });
   assert.deepEqual(publicCocktails({ ...feed, products: products.slice(0, 1), totalQuantity: 5 }, '2026-12'),
     { month: '2026-12', names: ['Frankfurt Sour'] });

@@ -37,6 +37,20 @@ async function pages<T extends { id: string }>(resource: "events" | "issued_tick
   }
 }
 
+// World Star VIP and the different table sizes usually share one VIP Table pool.
+// A sold-out size still occupies its share, but cannot supply another table.
+function hasBookableVipTable(event: AvailabilityEvent, now: number) {
+  const types = event.ticket_types;
+  if (!Array.isArray(types)) return false;
+  const stock = types.some(t => t?.status === "sold_out")
+    ? { ...event, ticket_types: types.map(t => t?.status === "sold_out" ? { ...t, status: "unavailable" } : t) }
+    : event;
+  return ticketQuota(stock, now)?.groups.some(group =>
+    group.state === "available" && group.remaining > 0 &&
+    /^(?:world[\s-]*stars?\s+)?vip(?:\s+table)?$/i.test(group.label)
+  ) ?? false;
+}
+
 // Public-only projection: reuse TT pagination and package logic without loading orders,
 // service plans, booking alerts, or the private monthly feed. No raw ticket data is returned.
 export async function readPublicAvailability(key: string, now = Date.now()): Promise<PublicAvailability> {
@@ -59,7 +73,11 @@ export async function readPublicAvailability(key: string, now = Date.now()): Pro
           guests = countPublicGuests(event.id, tickets);
         } catch { /* Unknown is safer than an invented demand level. */ }
       }
-      return publicAvailabilityRow(event, ticketDay(event.start.unix), guests, started);
+      const row = publicAvailabilityRow(event, ticketDay(event.start.unix), guests, started);
+      if (row.bookable && row.status !== "unknown" && hasBookableVipTable(event, started)) {
+        row.vipTableAvailable = true;
+      }
+      return row;
     })));
   }
   // Timestamp the beginning of the snapshot, not its final response.

@@ -104,6 +104,54 @@ test('Staff feed includes group advisory from existing snapshot, refreshes after
   current=openGroups('club','plus','premium','vip');clock+=61_000;
   feed=await readTicketFeed('quota-test');assert.equal(feed.nights[0].quota.label,'Pakete');assert.equal(feed.nights[0].packageMix.length,4);assert.equal(eventReads,3);
 });
+test('public VIP flag follows the last shared table, including World Star, without additional reads or counts', async t => {
+  const e = event();
+  const vip = e.ticket_groups.find(g => g.id === 'vip');
+  const world = { ...type('world','vip',0,1), name:'World Star VIP · 2 Guests' };
+  vip.ticket_ids.push(world.id);
+  e.ticket_types.push(world);
+  let eventReads = 0, ticketReads = 0, reads = 0;
+  t.mock.method(globalThis, 'fetch', async input => {
+    const path = new URL(input).pathname;
+    if (path === '/v1/events') {
+      eventReads++;
+      return Response.json({data:[e],links:{next:null}});
+    }
+    if (path !== '/v1/issued_tickets') throw new Error('Unexpected request');
+    ticketReads++;
+    const data = e.ticket_types.flatMap(t => Array.from({length:t.quantity_issued}, (_,i) =>
+      ({id:t.id+'-'+i, event_id:e.id, status:'valid', description:'2 Guests'})));
+    return Response.json({data,links:{next:null}});
+  });
+  async function check(available) {
+    const {events:[row]} = await readPublicAvailability('vip-test',now*1000);
+    reads++;
+    assert.deepEqual(row, {eventId:e.id, date:e.start.date, status:'high-demand', demandLevel:8,
+      bookable:true, ...(available ? {vipTableAvailable:true} : {})});
+  }
+  await check(false); // One table already sold, individual alternatives still have stock.
+  vip.max_quantity = 2;
+  await check(true);
+  for (const ticket of e.ticket_types.filter(t => t.group_id === 'vip' && t !== world)) ticket.status = 'sold_out';
+  await check(true); // Only World Star remains.
+  world.quantity = 0;
+  world.quantity_in_baskets = 1;
+  await check(false);
+  world.quantity_in_baskets = 0;
+  world.quantity_held = e.total_holds = 1;
+  await check(false);
+  world.quantity_held = e.total_holds = 0;
+  world.quantity = 1;
+  world.status = 'hidden';
+  await check(false);
+  world.status = 'on_sale';
+  await check(true);
+  e.max_tickets_sold_per_occurrence = e.total_issued_tickets;
+  await check(false);
+  assert.equal(eventReads,reads);
+  assert.equal(ticketReads,reads);
+});
+
 test('existing champagne Sold out pill takes precedence; quota disclosure has keyboard-native button and event-specific Service & Door navigation',()=>{
   const ui=readFileSync(new URL('../components/staff/ticket-sales.tsx',import.meta.url),'utf8');
   const css=readFileSync(new URL('../app/staff/staff.css',import.meta.url),'utf8');

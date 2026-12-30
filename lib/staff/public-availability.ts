@@ -66,8 +66,9 @@ export type PublicAvailabilityEvent = {
   status: PublicStatus;
   demandLevel: number | null;
   bookable: boolean | null;
-  /** Omit unless a bookable table is confirmed. Never expose raw stock. */
+  /** Confirmed bookable tables only. No package breakdown or sales totals. */
   vipTableAvailable?: true;
+  vipTablesLeft?: number;
 };
 export type PublicAvailability = { updatedAt: string; events: PublicAvailabilityEvent[] };
 

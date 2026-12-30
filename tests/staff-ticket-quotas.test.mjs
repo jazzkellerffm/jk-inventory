@@ -104,7 +104,7 @@ test('Staff feed includes group advisory from existing snapshot, refreshes after
   current=openGroups('club','plus','premium','vip');clock+=61_000;
   feed=await readTicketFeed('quota-test');assert.equal(feed.nights[0].quota.label,'Pakete');assert.equal(feed.nights[0].packageMix.length,4);assert.equal(eventReads,3);
 });
-test('public VIP flag follows the last shared table, including World Star, without additional reads or counts', async t => {
+test('public VIP count follows shared pools, World Star and event caps without extra reads', async t => {
   const e = event();
   const vip = e.ticket_groups.find(g => g.id === 'vip');
   const world = { ...type('world','vip',0,1), name:'World Star VIP · 2 Guests' };
@@ -123,31 +123,41 @@ test('public VIP flag follows the last shared table, including World Star, witho
       ({id:t.id+'-'+i, event_id:e.id, status:'valid', description:'2 Guests'})));
     return Response.json({data,links:{next:null}});
   });
-  async function check(available) {
+  async function check(tables) {
     const {events:[row]} = await readPublicAvailability('vip-test',now*1000);
     reads++;
     assert.deepEqual(row, {eventId:e.id, date:e.start.date, status:'high-demand', demandLevel:8,
-      bookable:true, ...(available ? {vipTableAvailable:true} : {})});
+      bookable:true, ...(tables ? {vipTableAvailable:true, vipTablesLeft:tables} : {})});
   }
-  await check(false); // One table already sold, individual alternatives still have stock.
+  await check(0); // One table already sold, individual alternatives still have stock.
   vip.max_quantity = 2;
-  await check(true);
+  await check(1);
+  vip.max_quantity = 3;
+  await check(2);
   for (const ticket of e.ticket_types.filter(t => t.group_id === 'vip' && t !== world)) ticket.status = 'sold_out';
-  await check(true); // Only World Star remains.
+  await check(1); // Only World Star remains.
   world.quantity = 0;
   world.quantity_in_baskets = 1;
-  await check(false);
+  await check(0);
   world.quantity_in_baskets = 0;
   world.quantity_held = e.total_holds = 1;
-  await check(false);
+  await check(0);
   world.quantity_held = e.total_holds = 0;
   world.quantity = 1;
   world.status = 'hidden';
-  await check(false);
+  await check(0);
   world.status = 'on_sale';
-  await check(true);
+  await check(1);
+  // A separate pool may add a table, but it does not raise an occurrence cap.
+  vip.ticket_ids.pop();
+  world.group_id = 'worldstar';
+  e.ticket_groups.push({...vip, id:'worldstar', name:'Worldstars VIP', max_quantity:1, ticket_ids:[world.id]});
+  e.ticket_types.find(t => t.id === 'vip0').status = 'on_sale';
+  await check(3);
+  e.max_tickets_sold_per_occurrence = e.total_issued_tickets + 1;
+  await check(1);
   e.max_tickets_sold_per_occurrence = e.total_issued_tickets;
-  await check(false);
+  await check(0);
   assert.equal(eventReads,reads);
   assert.equal(ticketReads,reads);
 });

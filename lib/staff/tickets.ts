@@ -39,16 +39,22 @@ async function pages<T extends { id: string }>(resource: "events" | "issued_tick
 
 // World Star VIP and the different table sizes usually share one VIP Table pool.
 // A sold-out size still occupies its share, but cannot supply another table.
-function hasBookableVipTable(event: AvailabilityEvent, now: number) {
+function bookableVipTables(event: AvailabilityEvent, now: number) {
   const types = event.ticket_types;
-  if (!Array.isArray(types)) return false;
+  if (!Array.isArray(types)) return 0;
   const stock = types.some(t => t?.status === "sold_out")
     ? { ...event, ticket_types: types.map(t => t?.status === "sold_out" ? { ...t, status: "unavailable" } : t) }
     : event;
-  return ticketQuota(stock, now)?.groups.some(group =>
-    group.state === "available" && group.remaining > 0 &&
-    /^(?:world[\s-]*stars?\s+)?vip(?:\s+table)?$/i.test(group.label)
-  ) ?? false;
+  const quota = ticketQuota(stock, now);
+  if (!quota) return 0;
+  // Count each shared pool once. Separate VIP pools still share the event limit.
+  let tables = 0;
+  for (const group of quota.groups) {
+    if (group.state === "available" && /^(?:world[\s-]*stars?\s+)?vip(?:\s+table)?$/i.test(group.label)) {
+      tables += group.remaining;
+    }
+  }
+  return Math.min(tables, quota.eventRemaining ?? tables);
 }
 
 // Public-only projection: reuse TT pagination and package logic without loading orders,
@@ -74,8 +80,12 @@ export async function readPublicAvailability(key: string, now = Date.now()): Pro
         } catch { /* Unknown is safer than an invented demand level. */ }
       }
       const row = publicAvailabilityRow(event, ticketDay(event.start.unix), guests, started);
-      if (row.bookable && row.status !== "unknown" && hasBookableVipTable(event, started)) {
-        row.vipTableAvailable = true;
+      if (row.bookable && row.status !== "unknown") {
+        const tables = bookableVipTables(event, started);
+        if (tables > 0 && Number.isSafeInteger(tables)) {
+          row.vipTableAvailable = true;
+          row.vipTablesLeft = tables;
+        }
       }
       return row;
     })));
